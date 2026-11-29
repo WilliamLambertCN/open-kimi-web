@@ -59,6 +59,8 @@ const FILES = new Map([
   ['mobileWorkspaceSort.css', 'text/css; charset=utf-8'],
   ['forkTitleGuard.js', 'text/javascript; charset=utf-8'],
   ['imagePreviewGuard.js', 'text/javascript; charset=utf-8'],
+  ['workspaceVideoPreview.js', 'text/javascript; charset=utf-8'],
+  ['workspaceVideoPreview.css', 'text/css; charset=utf-8'],
   ['tabFeedback.js', 'text/javascript; charset=utf-8'],
   ['tabFeedback.css', 'text/css; charset=utf-8'],
   ['sideChatScroll.js', 'text/javascript; charset=utf-8'],
@@ -110,6 +112,7 @@ const SCRIPTS = [
   'desktopSessionView.js',
   'forkTitleGuard.js',
   'imagePreviewGuard.js',
+  'workspaceVideoPreview.js',
   'tabFeedback.js',
   'sideChatScroll.js',
   'notificationPermission.js',
@@ -158,6 +161,7 @@ const STYLES = [
   'sideChatModel.css',
   'serviceRestart.css',
   'chatWidth.css',
+  'workspaceVideoPreview.css',
   'mobileConversationToc.css',
 ];
 
@@ -197,11 +201,11 @@ function hasNativeSideChatScroll(version) {
 }
 
 export function addMobilePresentation(html, { officialWebVersion, requestMetricsState } = {}) {
-  const conversation = ['2.6.0', '2.6.1', '2.7.2'].includes(officialWebVersion);
+  const conversation = ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(officialWebVersion);
   const excluded = new Set([conversation ? 'mobileConversationTocMetadata.js' : 'conversationMetadata.js']);
   if (hasNativeSideChatScroll(officialWebVersion)) excluded.add('sideChatScroll.js');
   if (conversation) excluded.add('foldingDefaults.js');
-  if (officialWebVersion === '2.7.2') excluded.add('archivedSessionDelete.js');
+  if (['2.7.2', '2.8.0'].includes(officialWebVersion)) excluded.add('archivedSessionDelete.js');
   const scriptNames = SCRIPTS.filter((name) => !excluded.has(name));
   const metricsMeta = ['active', 'incompatible-bundle', 'unavailable-bundle'].includes(requestMetricsState)
     ? `<meta name="open-kimi-web-request-metrics" content="${requestMetricsState}">\n` : '';

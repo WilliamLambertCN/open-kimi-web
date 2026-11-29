@@ -1,0 +1,6 @@
+.file-preview .okw-workspace-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--panel2);
+}

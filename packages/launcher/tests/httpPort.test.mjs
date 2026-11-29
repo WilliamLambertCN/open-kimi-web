@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
 import { describe, expect, it, vi } from 'vitest';
-import { availableHttpPort, listenHttp } from '../../../tests/testkit/httpPort.mjs';
+import { availableHttpPort, listenHttp, listenHttpWithWebSocket } from '../../../tests/testkit/httpPort.mjs';
 
 function fakeServer(errors) {
   const server = new EventEmitter();
@@ -28,6 +28,19 @@ describe('HTTP fixture port selection', () => {
       expect(options).toMatchObject({ host: '127.0.0.1', exclusive: true });
       expect(options.port).toBeGreaterThanOrEqual(49_152);
       expect(options.port).toBeLessThanOrEqual(65_535);
+    }
+    expectReleasedListeners(server);
+  });
+
+  it('attaches the WebSocket server after retrying an occupied HTTP port', async () => {
+    const server = fakeServer(['EADDRINUSE']);
+    const wss = await listenHttpWithWebSocket(server);
+    try {
+      expect(server.listen).toHaveBeenCalledTimes(2);
+      expect(wss.address()).toEqual({ port: server.port });
+      expect(server.listenerCount('upgrade')).toBe(1);
+    } finally {
+      await new Promise((resolve) => wss.close(resolve));
     }
     expectReleasedListeners(server);
   });

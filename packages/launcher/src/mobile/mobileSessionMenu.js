@@ -73,11 +73,26 @@
       } catch (failure) { showFailure(failure); }
       finally { pending.delete(row); refresh(); }
     };
+    const copyId = (row) => row.dataset.okwPinnedSessionId ?? row.dataset.okwSessionId;
+    const copySessionId = async (row, button) => {
+      const id = copyId(row);
+      if (!row.isConnected || !api.validId(id)) return showFailure({ code: 'identity' });
+      try {
+        await navigator.clipboard.writeText(id);
+      } catch {
+        delete button.dataset.copied; refresh();
+        window.prompt(text('未能写入剪贴板，请手动复制会话 ID：', 'Copy this session ID manually:'), id);
+        return;
+      }
+      button.dataset.copied = 'true'; refresh();
+    };
     const menuItem = (action, row) => {
       const button = make('button', 'okw-mobile-session-action'); button.type = 'button';
       button.dataset.okwSessionAction = action; button.setAttribute('role', 'menuitem');
       button.addEventListener('click', (event) => {
-        event.preventDefault(); event.stopPropagation(); void perform(row, action, button.dataset.okwPinned === 'true');
+        event.preventDefault(); event.stopPropagation();
+        if (action === 'copy') void copySessionId(row, button);
+        else void perform(row, action, button.dataset.okwPinned === 'true');
       });
       return button;
     };
@@ -90,15 +105,21 @@
       const value = `${Math.round(top - inset)}px`;
       if (menu.style.top !== value) menu.style.top = value;
     };
+    const labelFor = (action, pinned, button) => {
+      if (action === 'fork') return text('分叉', 'Fork');
+      if (action === 'copy') return button.dataset.copied ? text('已复制', 'Copied') : text('复制会话 ID', 'Copy session ID');
+      return pinned ? text('取消置顶', 'Unpin') : text('置顶', 'Pin');
+    };
     const enhanceMenu = (row) => {
       const menu = row.querySelector(':scope > .kmenu:not(.wsmenu)');
       if (!menu) return;
-      for (const action of ['pin', 'fork']) {
+      const actions = api.validId(copyId(row)) ? ['copy', 'pin', 'fork'] : ['pin', 'fork'];
+      for (const action of actions) {
         let button = menu.querySelector(`[data-okw-session-action="${action}"]`);
         if (!button) { button = menuItem(action, row); menu.insertBefore(button, menu.firstChild); }
         const id = directId(row);
         const pinned = Boolean(id && pinIds().includes(id));
-        const label = action === 'fork' ? text('分叉', 'Fork') : pinned ? text('取消置顶', 'Unpin') : text('置顶', 'Pin');
+        const label = labelFor(action, pinned, button);
         setText(button, label);
         if (button.dataset.okwPinned !== String(pinned)) button.dataset.okwPinned = String(pinned);
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
