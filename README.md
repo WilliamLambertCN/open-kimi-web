@@ -42,15 +42,15 @@
 
 ## 快速上手
 
-> 非官方社区项目，与 Moonshot AI 无关联。以下命令固定安装 [v2.8.0-r1][current-release]，不会升级已有官方 Kimi。
-> 本仓库的 `2.8.0-r1` 适配见 [兼容说明](UPSTREAM.md#kimi-code-280-adaptation)。
+> 非官方社区项目，与 Moonshot AI 无关联。以下命令固定安装 [v2.8.0-r2][current-release]，不会升级已有官方 Kimi。
+> `2.8.0-r2` 增加工作区 MP4 预览和手机复制会话 ID，兼容基线仍为官方 `2.8.0`。
 
 **Windows：打开 PowerShell，粘贴运行。**
 
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '2.8.0-r1'
+    $version = '2.8.0-r2'
     $github = "https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v$version/okw-install-$version.zip"
     $defaultProxy = 'https://ghfast.top'
     $proxy = $env:OPEN_KIMI_WEB_GITHUB_PROXY
@@ -59,7 +59,7 @@
     elseif ($proxy -cnotin @($defaultProxy, "$defaultProxy/")) {
         throw "OPEN_KIMI_WEB_GITHUB_PROXY must be $defaultProxy or 0 (disable)."
     }
-    $digest = '617b64ec994acc02c56e4c39c55e0647141ebfce3c63776aface04a048483bc0'
+    $digest = '5fe521efe9d8dd719ea89305318acb0377cd9c362be1be8d80b8f1e32c736ad2'
     $stage = Join-Path ([IO.Path]::GetTempPath()) ('okw-install-' + [Guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     $archive = Join-Path $stage 'installer.zip'
@@ -73,7 +73,7 @@
             (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -eq $digest)
     }
     try {
-        $env:OPEN_KIMI_WEB_INSTALL_SHA256 = 'b666766fc1b665e41fb63c8f05abeffaa1e2cdc13a5ea9a30f8ac05b43d1aee8'
+        $env:OPEN_KIMI_WEB_INSTALL_SHA256 = '00161e2bdec85825b92c7f37f3fc106f9a93ce0fc1576aedf8d2d3870db3b9e1'
         $follow = @('--location', '--proto-redir', '=https', '--max-redirs', '4')
         $ready = $false
         if ($proxy) {
@@ -105,17 +105,17 @@
 ```sh
 (
   set -eu
-  version='2.8.0-r1'
+  version='2.8.0-r2'
   github="https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v$version/okw-install-$version.tar.gz"
   default_proxy='https://ghfast.top'
   proxy=${OPEN_KIMI_WEB_GITHUB_PROXY:-$default_proxy}
-  digest='777d7a25cc239a16e0af10bb394389857e2bc14d9e8105bbbfa6018fd7537a78'
+  digest='64f49825ea9426e1dca72f759ff18eaefa2d4d18709584efffa1d0648c0ff084'
   case "$proxy" in
     0) proxy='' ;;
     "$default_proxy"|"$default_proxy/") ;;
     *) printf '%s\n' "OPEN_KIMI_WEB_GITHUB_PROXY must be $default_proxy or 0 (disable)." >&2; exit 1 ;;
   esac
-  export OPEN_KIMI_WEB_INSTALL_SHA256='b666766fc1b665e41fb63c8f05abeffaa1e2cdc13a5ea9a30f8ac05b43d1aee8'
+  export OPEN_KIMI_WEB_INSTALL_SHA256='00161e2bdec85825b92c7f37f3fc106f9a93ce0fc1576aedf8d2d3870db3b9e1'
   stage=$(mktemp -d "${TMPDIR:-/tmp}/okw-install-XXXXXXXX")
   trap 'rm -rf "$stage"' EXIT
   trap 'exit 1' HUP INT TERM
@@ -185,9 +185,11 @@ node packages/launcher/bin/open-kimi-web.mjs integrate install
 
 ## 有哪些增强
 
+- **视频预览**：从会话文件链接或工作区文件树打开浏览器支持的 MP4，直接播放、暂停和拖动进度。
+  按需读取原文件，不设应用层大小上限；[适配与验证范围](UPSTREAM.md#workspace-mp4-preview-and-mobile-session-id-copy-280-r2)。
 - **会话导航**：电脑和手机都能浏览或粘贴运行端目录新建工作空间，同一目录已登记时只提示已存在，不再重复添加。
   手机可搜索会话、平铺所有会话并选择排序、为子代理选模型；电脑列表标题旁有平铺／按项目两个按钮，点一下就能换视图。
-- **会话菜单**：电脑三个点打开原生 Fork／分叉菜单；手机三个点可分叉、置顶或取消置顶，
+- **会话菜单**：电脑三个点打开原生 Fork／分叉菜单；手机三个点可分叉、置顶或取消置顶，也可直接复制会话 ID，
   已置顶会话在列表顶部“已置顶／Pinned”区。置顶只留在本浏览器、同一站点，不跨 IP 同步。
   仍可置顶工作区、按最近活动排序，分叉会话保留 `Fork:` 标记；归档会话永久删除前会再次确认。
   [菜单操作与草稿保护](packages/launcher/README.md#会话三个点菜单)
@@ -326,4 +328,4 @@ MIT 许可，见 [LICENSE](LICENSE) 和 [第三方声明](THIRD_PARTY_NOTICES.md
 
 [ci-badge]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml/badge.svg
 [ci-workflow]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r1
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
