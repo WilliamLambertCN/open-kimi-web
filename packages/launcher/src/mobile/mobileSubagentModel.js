@@ -68,8 +68,12 @@
       const disabled = !!state.busy || !state.data;
       ui.search.disabled = disabled;
       ui.clear.disabled = disabled;
-      for (const key of ['list', 'chips', 'effort', 'effortLabelNode', 'hint']) ui[key].hidden = !state.data;
-      ui.empty.hidden = !state.data || state.visible.length !== 0;
+      for (const key of ['chips', 'effort', 'effortLabelNode', 'hint']) ui[key].hidden = !state.data;
+      if (!state.data) {
+        ui.list.hidden = true; ui.empty.hidden = true;
+        view.attr(ui.search, 'aria-expanded', false);
+        ui.search.removeAttribute('aria-activedescendant');
+      }
       ui.details.hidden = !state.data || !state.choice.model;
     };
     const renderState = (state) => {
@@ -86,19 +90,6 @@
       const label = !error && view.clearsPool(state) ? words.clearPoolAndFollow : words.save;
       view.text(ui.save, state.busy === 'saving' ? words.saving : label);
     };
-    const hover = (state, id) => {
-      if (state.busy) return;
-      state.selected = state.visible.findIndex((model) => model.id === id);
-      view.renderActivity(state);
-    };
-    const renderPicker = (state) => {
-      view.renderPicker(state, (id) => select(state, id), (provider) => {
-        if (state.busy) return;
-        state.provider = provider;
-        state.selected = 0;
-        renderPicker(state);
-      }, (id) => hover(state, id));
-    };
     const renderEfforts = (state) => {
       const efforts = ['', ...api.availableEfforts(state.data.section, state.choice.model, state.data.models)];
       if (state.choice.effort && !efforts.includes(state.choice.effort)) efforts.push(state.choice.effort);
@@ -110,7 +101,8 @@
       });
     };
     const renderData = (state) => {
-      renderPicker(state);
+      state.chooser.render({ models: state.data.models, current: state.choice.model,
+        busy: state.busy, label: view.copy().title });
       renderEfforts(state);
       view.renderSummary(state.ui, state.data);
       renderState(state);
@@ -175,12 +167,7 @@
       if (current) close(current);
       current = state;
       state.returnFocus = document.activeElement === document.body ? state.ui.trigger : document.activeElement;
-      state.search = '';
-      state.provider = null;
-      state.selected = 0;
-      state.composing = false;
-      state.visible = [];
-      state.ui.search.value = '';
+      state.chooser.reset();
       state.ui.details.open = false;
       document.body.append(state.ui.overlay);
       view.attr(state.ui.trigger, 'aria-expanded', true);
@@ -194,20 +181,7 @@
       [ui.cancel, ui.grab, ui.scrim].forEach((node) => node.addEventListener('click', () => close(state, true)));
       ui.retry.addEventListener('click', () => load(state));
       ui.save.addEventListener('click', () => save(state));
-      ui.search.addEventListener('input', () => {
-        state.search = ui.search.value;
-        state.selected = 0;
-        if (state.data) renderPicker(state);
-      });
-      ui.clear.addEventListener('click', () => {
-        state.search = '';
-        state.selected = 0;
-        ui.search.value = '';
-        renderPicker(state);
-        ui.search.focus();
-      });
-      ui.search.addEventListener('compositionstart', () => { state.composing = true; });
-      ui.search.addEventListener('compositionend', () => { state.composing = false; });
+      state.chooser = view.createChooser(ui, (id) => select(state, id), { editor: ui.editor });
     };
     const localize = (state) => {
       if (state.ui.label.textContent === view.copy().title) return;
@@ -272,41 +246,6 @@
       event.preventDefault();
       (nodes[nextIndex] || state.ui.editor).focus({ preventScroll: true });
     };
-    const reveal = (node, inline = 'nearest') => { node?.scrollIntoView?.({ block: 'nearest', inline }); };
-    const horizontal = (event) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return false;
-      const node = event.target.closest('.chip, .ui-seg__item');
-      if (!node) return false;
-      const nodes = [...node.parentElement.children].filter((item) => !item.disabled);
-      let index = nodes.indexOf(node) + (event.key === 'ArrowRight' ? 1 : -1);
-      if (event.key === 'Home') index = 0;
-      if (event.key === 'End') index = nodes.length - 1;
-      const next = nodes[Math.max(0, Math.min(index, nodes.length - 1))];
-      event.preventDefault();
-      if (next) {
-        next.focus();
-        if (node.matches('.ui-seg__item')) next.click();
-        reveal(next);
-      }
-      return true;
-    };
-    const move = (state, delta) => {
-      state.selected = Math.max(0, Math.min(state.selected + delta, state.visible.length - 1));
-      view.renderActivity(state);
-      reveal(state.ui.rows.get(state.visible[state.selected]?.id));
-    };
-    const navigate = (state, event) => {
-      if (!state.data || state.busy || horizontal(event)) return;
-      if (![state.ui.search, state.ui.list, state.ui.editor].includes(event.target)) return;
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        const model = state.visible[state.selected];
-        if (model) select(state, model.id);
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        move(state, event.key === 'ArrowDown' ? 1 : -1);
-      }
-    };
     new MutationObserver(changed).observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
       attributeFilter: ['aria-label', 'class', 'hidden'],
@@ -315,10 +254,11 @@
       if (!current) return;
       const state = current;
       event.stopImmediatePropagation();
-      if (event.isComposing || event.keyCode === 229 || state.composing) return;
+      if (state.chooser.composing(event)) return;
       if (event.key === 'Escape') { event.preventDefault(); close(state, true); return; }
       if (event.key === 'Tab') { trapTab(state, event); return; }
-      navigate(state, event);
+      if (state.ui.effort.contains(event.target)) view.horizontal(event, event.target, true);
+      state.chooser.keydown(event);
     }, true);
     document.addEventListener('focusin', (event) => {
       if (current && !current.ui.overlay.contains(event.target)) {

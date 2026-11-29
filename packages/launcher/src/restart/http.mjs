@@ -22,12 +22,12 @@ export function checkRestartOrigin(req) {
   if (req.headers.origin !== expected) throw new RestartError('cross-origin', 403);
 }
 
-export async function readRestartBody(req) {
+export async function readRestartBody(req, maxBytes = 256) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) {
     throw new RestartError('json-required', 415);
   }
   const length = req.headers['content-length'];
-  if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > 256)) {
+  if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > maxBytes)) {
     throw new RestartError('invalid-body', 400);
   }
   return new Promise((resolve, reject) => {
@@ -43,7 +43,7 @@ export async function readRestartBody(req) {
     };
     const data = (chunk) => {
       size += chunk.length;
-      if (size > 256) finish(new RestartError('invalid-body', 413)); else chunks.push(Buffer.from(chunk));
+      if (size > maxBytes) finish(new RestartError('invalid-body', 413)); else chunks.push(Buffer.from(chunk));
     };
     const end = () => finish();
     const aborted = () => finish(new RestartError('invalid-body', 400));

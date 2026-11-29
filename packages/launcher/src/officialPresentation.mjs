@@ -80,6 +80,7 @@ const FILES = new Map([
   ['providerSave.js', 'text/javascript; charset=utf-8'],
   ['providerModelState.js', 'text/javascript; charset=utf-8'],
   ['providerEnhancements.js', 'text/javascript; charset=utf-8'],
+  ['mobileProviderSettings.css', 'text/css; charset=utf-8'],
   ['workspacePins.css', 'text/css; charset=utf-8'],
   ['workspacePins.js', 'text/javascript; charset=utf-8'],
   ['usage.css', 'text/css; charset=utf-8'],
@@ -163,6 +164,7 @@ const STYLES = [
   'chatWidth.css',
   'workspaceVideoPreview.css',
   'mobileConversationToc.css',
+  'mobileProviderSettings.css',
 ];
 
 // Serve the presentation layer from the installed launcher, so existing
@@ -200,7 +202,7 @@ function hasNativeSideChatScroll(version) {
   return patch > 0 || prerelease === undefined;
 }
 
-export function addMobilePresentation(html, { officialWebVersion, requestMetricsState } = {}) {
+export function addMobilePresentation(html, { officialWebVersion, requestMetricsState, poolFileEdit } = {}) {
   const conversation = ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(officialWebVersion);
   const excluded = new Set([conversation ? 'mobileConversationTocMetadata.js' : 'conversationMetadata.js']);
   if (hasNativeSideChatScroll(officialWebVersion)) excluded.add('sideChatScroll.js');
@@ -209,7 +211,8 @@ export function addMobilePresentation(html, { officialWebVersion, requestMetrics
   const scriptNames = SCRIPTS.filter((name) => !excluded.has(name));
   const metricsMeta = ['active', 'incompatible-bundle', 'unavailable-bundle'].includes(requestMetricsState)
     ? `<meta name="open-kimi-web-request-metrics" content="${requestMetricsState}">\n` : '';
-  const metadata = `<meta name="open-kimi-web-version" content="${APP_VERSION}">\n` + metricsMeta;
+  const poolMeta = poolFileEdit ? '<meta name="okw-pool-file-edit" content="1">\n' : '';
+  const metadata = `<meta name="open-kimi-web-version" content="${APP_VERSION}">\n` + metricsMeta + poolMeta;
   const scripts = metadata + scriptNames.map((name) => `<script src="${PREFIX}${name}"></script>`).join('\n') + '\n';
   const original = html.replace(/<link\b(?=[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'])[^>]*>\s*/gi, '');
   const moduleTag = /<script\b[^>]*\btype\s*=\s*["']module["'][^>]*>/i;

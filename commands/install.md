@@ -3,14 +3,15 @@ description: 提供一键兼容式安装路线，或用已安装 launcher 配置
 ---
 
 帮助用户安装独立 Open Kimi Web launcher 或管理接管。安装本插件不安装、启动或卸载 launcher。用户参数：$ARGUMENTS
-`2.8.0-r2` 适配准确官方 `2.8.0` 并保留旧版支持。下载和发布状态见[正式 Release][current-release]。
+`2.8.0-r3` 的一般兼容基线仍为官方 `2.8.0`，保留旧版支持。下载和发布状态见[正式 Release][current-release]。
 兼容边界见 [UPSTREAM][upstream-doc]；历史记录不代替本轮验收，未记录不视为通过。
 
 严格按顺序执行：
 
 1. 先检查 `open-kimi-web --version` 是否可用；wrapper 可使用记录的私有 Node，不能仅因 PATH 中无 Node／npm 就拒绝。
    launcher 不可用时，优先提供[README 顶部的一键兼容式命令][install]，不要求预装 Node／npm／Corepack／pnpm／Git／Kimi。
-   新版命令固定 Release 版本和两个 SHA-256，先 GitHub，公开附件慢或失败才试 GHFast，不要求设置环境变量。
+   先核对命令固定的版本是否为用户要装的版本，并确认对应 Release 附件已发布。命令会校验两项 SHA-256。
+   先从 GitHub 下载，公开附件慢或失败才试 GHFast，无需设置环境变量。
    无法取得通过校验的附件则停止，不回退 main／旧包；不静默联网安装，不声称 npm registry 已发布本包。
    解释联网、标准 curl／tar 与共享官方 Node ≥ 22.19.0 前提。Windows Git Bash 仍必需；
    官方 `2.8.0`／`2.7.2` 无 node-pty，按精确身份做真实 Node `child_process` shell probe，
@@ -44,5 +45,5 @@ chip 另要求会话已开启且非 Side Chat，缺 chip 不证明功能不存�
 
 [install]: https://github.com/WilliamLambertCN/open-kimi-web#readme
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html

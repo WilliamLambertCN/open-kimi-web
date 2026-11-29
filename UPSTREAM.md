@@ -17,14 +17,14 @@ or a vendored transcript implementation.
   Exact npm runtime checks are summarized below and in `liveTestedServerVersions`; they are not a full protocol guarantee.
   Missing-install preparation and metadata-failure UI fallback select exact `2.8.0`.
   Existing usable CLIs are reused. This adaptation does not upgrade user CLIs, restart production services or change networking.
-- Open Kimi Web `2.8.0-r2` retains this baseline. See [the Release page][current-release] for downloads.
+- Open Kimi Web `2.8.0-r3` retains this baseline. See [the Release page][current-release] for publication status and downloads.
   Exact 2.7.2 and 2.8.0 use paginated v1 session listings, native archive deletion and native streaming.
   Managed web restart must not treat a session inventory as permission to stop either backend.
   Request metric values, formulas and accessible labels are unchanged, with no native hover tooltip.
   Earlier 2.6.1 revisions and the 2.5.2-r4 metrics evidence below remain historical, not current release acceptance.
   Metrics have no version gate; the launcher validates the actual entry bundle before rewriting its module graph.
   It retains per-call TTFT, average TPS, cache-hit rows and independent side-chat model selection.
-  It retains r2's artwork and r1's exact upstream 2.5.2 adaptation, mobile directory, native sending and safe update.
+  It retains the 2.5.2-r2 artwork and the 2.5.2-r1 adaptation, including the mobile outline, native sending and safe update.
   Earlier menus, local CA, logs and PWA remain. Windows process cleanup and same-instance port discovery are strengthened.
   Publication status is determined by the formal Release; unrecorded or pending checks are not passes.
   The 2.5.2-r1, 2.4.1-r3/r2/r1, 2.3.1-r2 and r1 workspace and hotfix results are historical,
@@ -32,6 +32,34 @@ or a vendored transcript implementation.
   Existing workspace, native trust, session ownership, model confirmation, mobile model, locale, gzip,
   statistics and safe self-update boundaries remain unchanged. No user CLI upgrade or production restart is automatic.
 - Machine-readable inspected versions, exact integrity values and historical contracts: `upstream.json`.
+
+## Mobile providers and candidate multiselect (2.8.0-r3)
+
+The session settings sheet on exact 2.8.0 and 2.8.1 can open the official provider manager directly. It uses the same
+provider forms and authenticated endpoints as the desktop. The launcher does not store a copy of provider credentials.
+The version must match and the known component structure must match uniquely. Custom web directories are not patched.
+
+The default subagent model and the candidate pool share one searchable, provider-filtered chooser. The pool keeps the chooser
+open for multiple selections. Users can undo unsaved additions without changing existing candidates or switching the main model.
+Saving uses the existing incremental configuration endpoint; a fresh GET checks the result. These changes do not establish full
+`2.8.1` compatibility. The general baseline remains `2.8.0`.
+
+An isolated official 2.8.1 web bundle and backend were exercised together in Chrome at a 390-pixel touch viewport.
+The provider form created two models; both appeared in the pool without a page reload. Selecting both, undoing one and saving
+produced one `secondary_model` patch. A fresh config read preserved the primary model, old default candidate and description.
+Mobile provider CRUD was also exercised against exact 2.8.0 at 320 and 430 pixels and exact 2.8.1 at 430 pixels.
+A failed deletion on 2.8.0 kept the provider and model; retrying with a double tap sent one DELETE. The desktop retained its
+original controls. These are Chrome touch viewport checks, not tests on physical phones or with software keyboards.
+
+A config POST that omits a model keeps the candidate on both 2.8.0 and 2.8.1; a null description returns code 40001.
+In isolated instances of both releases, editing the one TOML entry triggered a live reload without restarting the server.
+The managed launcher authenticates against the loopback backend and checks the expected alias, note and default before writing.
+A fresh config read must match the expected pool. External targets cannot edit local configuration.
+The last candidate requires explicit confirmation to clear the independent secondary settings via the official config endpoint.
+Isolated Chrome tests exercised desktop and touch viewports with real 2.8.0 and 2.8.1 backends. Cancel made no write,
+double confirmation sent one request, and refresh preserved the result. Provider models, other descriptions and the main model
+were unchanged. On Windows the temporary file must have the same access rules before any config bytes are written;
+if Windows cannot preserve these rules, the edit is refused.
 
 ## Workspace MP4 preview and mobile session ID copy (2.8.0-r2)
 
@@ -244,7 +272,7 @@ older release results.
 
 This section retains the exact 2.6.0/2.6.1 adaptation and its historical checks.
 The 2.6.1-r9 installation commands, package/plugin version and 2.6.1 installer/fallback pins belonged to that release;
-current 2.8.0-r2 defaults and differences are documented above. No existing official CLI is upgraded automatically.
+current 2.8.0-r3 defaults and differences are documented above. No existing official CLI is upgraded automatically.
 
 The exact 2.6.1 release fixes long-session replay performance and usage-anchored token counting/compaction.
 Its 638 `dist-web` files are byte-identical to 2.6.0, including the entry bundle, so the UI and patch decisions stay the same.
@@ -639,7 +667,8 @@ internal, loopback, IPv6 link-local and other virtual-adapter filters. This does
 
 ## Compatibility-first installation
 
-The `2.8.0-r2` installer prepares fixed official Kimi `2.8.0` only when discovery confirms no usable installation exists.
+Since `2.8.0-r1`, the installer has prepared fixed official Kimi `2.8.0` only when discovery confirms no usable
+installation exists.
 The older `2.7.2-r4` installer prepares `2.7.2`. An explicit reuse message distinguishes official Kimi from
 the installer source, Node runtime and launcher Release.
 Reuse does not download or upgrade that official CLI, although launcher/runtime downloads may be needed.
@@ -700,7 +729,7 @@ Release assets retain matching SHA-256 checks. Actual platform checks have limit
 PowerShell forwards the coordinator's double-dash options unchanged, for example:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r2 --no-integrate
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r3 --no-integrate
 ```
 
 `--version` selects the formal launcher Release, not the script revision or official Kimi version.
@@ -728,7 +757,7 @@ Official Kimi that was already on PATH remains available; one that previously ne
 The dedicated prefix retains standard npm-global identity for `update`; the updater searches adjacent npm before PATH.
 Package-only users must execute that prefix's launcher with the selected absolute Node path, rather than a bare node,
 default npm root or an older PATH command. The installer prints absolute Node/launcher commands, with `&` for PowerShell.
-Existing users can check for `2.8.0-r2` with `update --check` and install it with `update`.
+Existing users can check for `2.8.0-r3` with `update --check` and install it with `update` once the Release is available.
 No same-version reinstall, installer rerun or installation switch is required. Source updates still require clean main
 tracking origin/main and a fast-forward. Restart and refresh remain manual; historical tags and remaining assets are unchanged.
 Some older tgz assets were withdrawn in earlier releases.
@@ -799,8 +828,8 @@ Neither complete English/all-platform acceptance nor publication is inferred fro
 
 ## Session menus and opt-in local CA in 2.4.1-r3
 
-Publication depends on [the formal Release][current-release].
-Implementation checks below do not establish pending release CI, online delivery or production deployment.
+The [2.4.1-r3 Release][release241r3] records this earlier release.
+The implementation checks below do not establish CI, online delivery or production deployment for later releases.
 
 - Desktop session-row three-dot controls open the native context menu, including Fork and Pin, without first selecting the source.
   Existing right-click behavior remains native. Keyboard handling is scoped to the menu opened by the added control.
@@ -1086,7 +1115,8 @@ but the full artifacts were not recaptured, so these snapshots do not claim
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
 [release241r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
+[release241r3]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r3
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
 [official-252-changelog]:
   https://github.com/MoonshotAI/kimi-code/blob/1c142a007c10e881602690def96057c23a2baa12/apps/kimi-code/CHANGELOG.md
 [official-231-release]: https://github.com/MoonshotAI/kimi-code/releases/tag/%40moonshot-ai/kimi-code%402.3.1

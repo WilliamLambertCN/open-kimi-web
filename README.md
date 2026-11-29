@@ -21,7 +21,7 @@
 
 ![模型选择中的供应商导航](docs/images/feature-provider-navigation-desktop.png)
 
-当前 `2.6.1` 界面：桌面列表可直接切换平铺 / 按项目（虚构演示数据）。
+下图为 `2.6.1` 旧版界面：桌面列表可直接切换平铺／按项目（虚构演示数据）。
 
 <img src="docs/images/feature-desktop-view-switch.png" alt="桌面列表的平铺与按项目按钮" width="300" />
 
@@ -42,8 +42,8 @@
 
 ## 快速上手
 
-> 非官方社区项目，与 Moonshot AI 无关联。以下命令固定安装 [v2.8.0-r2][current-release]，不会升级已有官方 Kimi。
-> `2.8.0-r2` 增加工作区 MP4 预览和手机复制会话 ID，兼容基线仍为官方 `2.8.0`。
+> 非官方社区项目，与 Moonshot AI 无关联。[v2.8.0-r3][current-release] 新增手机供应商管理和候选模型多选，兼容基线仍为官方 `2.8.0`。
+> 下列命令固定安装 `2.8.0-r2`，不会升级已有官方 Kimi。
 
 **Windows：打开 PowerShell，粘贴运行。**
 
@@ -209,8 +209,15 @@ node packages/launcher/bin/open-kimi-web.mjs integrate install
 ### 子代理候选池
 
 电脑在“设置 → 智能体与会话 → 子智能体”，手机在会话设置中点“管理候选池”。
-可以编辑各候选给主代理的选择说明、手动添加模型和选择默认候选；“大哥 / 小弟”是可改的说明模板，不限制候选数量。
+可以为每个候选写说明、选默认候选；“大哥 / 小弟”是两套可改的说明模板，不限制候选数量。
+
+`2.8.0-r3` 起，手机在“会话设置 → 模型供应商”可添加、编辑或删除供应商及其模型。
+在“管理候选池 → 添加候选模型”可以搜索或按供应商筛选，连续点选多个模型。选错了再点一次，最后一起保存。
+要移除已保存的候选，在列表展开它并确认移除。只从候选池移除，不删除供应商模型；需要使用受管的 `2.8.0`／`2.8.1` 后端。
+[手机供应商编辑界面](docs/images/feature-mobile-provider-form.png) · [候选池多选界面](docs/images/feature-subagent-pool-multiselect.png) ·
 [功能与保存边界](packages/launcher/README.md#子代理候选池与说明)
+
+以下是旧版候选池截图，未展示连续多选：
 
 <p>
   <a href="docs/images/feature-subagent-pool-desktop.png">
@@ -328,4 +335,4 @@ MIT 许可，见 [LICENSE](LICENSE) 和 [第三方声明](THIRD_PARTY_NOTICES.md
 
 [ci-badge]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml/badge.svg
 [ci-workflow]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3

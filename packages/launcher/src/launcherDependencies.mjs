@@ -1,4 +1,4 @@
-const LAUNCHER_DEPENDENCIES = ['ws', 'selfsigned'];
+const LAUNCHER_DEPENDENCIES = ['ws', 'selfsigned', 'toml-eslint-parser'];
 
 export async function missingLauncherDependencies(load = (name) => import(name)) {
   const missing = [];

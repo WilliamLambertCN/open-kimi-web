@@ -11,7 +11,7 @@ description: |
 Open Kimi Web 是**非官方**的轻量增强 launcher：默认保留 Kimi Code 官方 Web 与后端，
 在外层增加 HTTPS、直达链接、移动页面修复、供应商模型排序、工作区置顶和已归档会话永久删除。
 
-[`2.8.0-r2`][current-release] 适配官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1`。
+[`2.8.0-r3`][current-release] 的一般兼容基线仍为官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1`。
 请求指标不查版本号，只在实际入口的全部代码结构匹配后启用；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
 看终端 `request metrics: active` 或首页 `open-kimi-web-request-metrics` 确认状态；不只凭增强网址判断成功。
 保留逐调用 TTFT、包含等待的平均 TPS、缓存命中和历史位置；侧聊可独立选模。
@@ -32,7 +32,7 @@ Open Kimi Web 是**非官方**的轻量增强 launcher：默认保留 Kimi Code 
 已有显式数组（含空数组）、未知值与 false 不自动改写；保留 r1 的发现选择、唯一可见表单及逐字段保存。
 默认是用户偏好，不保证模型服务支持。历史 Coding 对照为 low 成功、xhigh 400，修后 thinking:on 未显式 effort 成功；
 medium/high/max 未逐档验证，不依据默认勾选承诺这些参数可用。
-子代理候选池可编辑两套说明模板，保存保留主模型与全局思考档位；官方接口无单项删除，不做清空重建。
+子代理候选池可编辑两套说明模板，保存保留主模型与全局思考档位；普通配置合并接口不删除单项，不做清空重建。
 指标行不再显示悬停解释。已完成列表标题宽度修复和候选池扁平布局来自此前版本。
 此前候选池、工作空间与导航、触摸提示和供应商保存的记录见[更新日志][changelog-doc]，不作为本轮验收。
 2.8.0 与 2.7.2 的兼容验证见 [UPSTREAM][upstream-doc]；未记录的 CI、包与线上检查不视为通过。
@@ -43,7 +43,7 @@ medium/high/max 未逐档验证，不依据默认勾选承诺这些参数可用�
 
 ## 手机安装到桌面
 
-`2.4.1-r2` 起提供 PWA 清单、安装图标和双端入口；本轮正式发布状态以[Release][current-release]为准。
+`2.4.1-r2` 起提供 PWA 清单、安装图标和电脑、手机两端的入口。
 默认官方增强页面提供“安装到桌面”：手机在会话／工作区抽屉中使用统计之后，桌面在侧栏同一顺序。
 Android 等浏览器有原生安装事件时可点安装，否则按面板提示用浏览器菜单；iOS／iPadOS 用 Safari 分享 → 添加到主屏幕。
 若系统显示“作为 Web App 打开”，保持开启；独立窗口隐藏安装入口。不能把合成安装事件当作实体手机验收。
@@ -54,7 +54,7 @@ Android 等浏览器有原生安装事件时可点安装，否则按面板提示
 
 ### 局域网证书
 
-`2.4.1-r3` 纳入本地 CA 和手机证书指引，旧 `2.4.1-r2` 包不包含；正式发布状态以[Release][current-release]为准。
+`2.4.1-r3` 起提供本地 CA 和手机证书指引，旧 `2.4.1-r2` 包不包含。
 先确认实际安装已支持此功能，并与日常启动使用同一 `OPEN_KIMI_WEB_HOME`；未自定义时沿用默认 home。
 获得用户启用授权后，使用该安装入口执行一次：
 
@@ -76,6 +76,13 @@ setup 建立稳定根并启用签发，不修改设备信任或网络，不启�
 不走 `fs:read`，不先用 Base64 或 Blob 下载完整文件，也不上传给模型；普通文件和聊天附件不变。
 仅在准确官方 `2.8.0`／`2.8.1` 的已知结构唯一匹配时启用，不改变一般兼容基线 `2.8.0`，不代表全面适配 `2.8.1`。
 验证范围见 [UPSTREAM][upstream-doc]；不把桌面播放验证说成安卓实体设备已验证。
+
+## 手机供应商与候选模型多选（2.8.0-r3）
+
+手机在“会话设置 → 模型供应商”进入官方管理页，可添加、编辑或删除供应商及其模型，不另存 API Key。
+入口只在官方 `2.8.0`／`2.8.1` 的已知组件结构唯一匹配时启用。这不代表全面适配 `2.8.1`。
+“管理候选池 → 添加候选模型”可按供应商筛选、搜索并连续多选；再点一次可撤回本次新增。点“保存”才写入官方配置。
+多选不更改主模型。受管的 `2.8.0`／`2.8.1` 可从候选卡单独移除已保存项，不删除供应商模型。验证使用 [Chrome 触摸模拟][upstream-provider-pool]，未测试实体手机。
 
 ## 会话三个点菜单
 
@@ -105,16 +112,17 @@ setup 建立稳定根并启用签发，不修改设备信任或网络，不启�
 无需克隆仓库或手动下载脚本。
 Windows PowerShell ≥ 5.1／macOS-Linux sh 的新版命令固定 Release 版本和两个 SHA-256，先验安装器再验包。
 公开附件默认先从 GitHub 下载，慢或失败才试 GHFast；无需设置环境变量。无法校验就停止，不回退 main／旧包。
-正式发布前不说入口已在线可用。本地入口与 helpers 也必须同提交：
+先核对 README 命令固定的版本，不把旧版入口当成 `2.8.0-r3`。以下安装示例须等对应附件发布后再执行。
+本地入口与 helpers 必须来自同一提交：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r2
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r2 --no-integrate
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r3
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r3 --no-integrate
 ```
 
 ```sh
-sh scripts/install.sh --version 2.8.0-r2
-sh scripts/install.sh --version 2.8.0-r2 --no-integrate
+sh scripts/install.sh --version 2.8.0-r3
+sh scripts/install.sh --version 2.8.0-r3 --no-integrate
 ```
 
 - 无需预装 Node／npm／Corepack／pnpm／Git／官方 Kimi，仍需联网与标准 PATH curl／tar，不是离线安装。
@@ -144,7 +152,7 @@ sh scripts/install.sh --version 2.8.0-r2 --no-integrate
 不需要 Corepack／pnpm：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r2/open-kimi-web-2.8.0-r2.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r3/open-kimi-web-2.8.0-r3.tgz
 ```
 
 仅用户明确需要源码开发且已有 Node ≥ 22／Git／Corepack 时，提供源码路线：
@@ -273,7 +281,7 @@ Windows 一键安装器加入的私有 Node User PATH 项在 r9 撤销后仍保�
 ## 安装自更新（r8 起可用）
 
 `v2.1.1-r8` 起提供 update；安装版本与固定 tgz 链接见项目 README 的“快速上手”。
-旧版可运行 `update --check`／`update`，先核对实际安装和目标 `2.8.0-r2`。
+旧版可运行 `update --check`／`update`，先核对实际安装和目标 `2.8.0-r3`。
 不要求同版重装、重跑安装器或追加 `--switch-installation`；源码仍须干净 main 跟踪 origin/main，只做快进。
 历史清理前的旧克隆不能快进：先备份改动，再重新克隆并按 README 切换接管，不强制覆盖。
 完成后用户自行重启旧 launcher／对应 backend 并刷新；独立 target 须重启实际后端，不自动开启 Tower。
@@ -360,9 +368,11 @@ Auto 合法提交 `defaultEffort: ''`；旧版不能以空／null 或省略字�
 [lan-ca-guide]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/packages/launcher/README.md#局域网证书
 [launcher-debug]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/packages/launcher/README.md#慢加载诊断
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
+[upstream-provider-pool]:
+  https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#mobile-providers-and-candidate-multiselect-280-r3
 [upstream-menu]:
   https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#session-menus-and-opt-in-local-ca-in-241-r3
 [changelog-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/CHANGELOG.md
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html

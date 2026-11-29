@@ -93,8 +93,10 @@ describe('subagent pool candidate cards', () => {
     await openMobile(ui);
     const descriptions = ui.cards().map((card) => card.querySelector('.okw-pool-description'));
     expect(descriptions.every((field) => field.rows === 1)).toBe(true);
-    expect(styles).toMatch(/\.okw-pool-card\s*\{[^}]*border:\s*0[^}]*background:\s*transparent/su);
-    expect(styles).toMatch(/\.okw-pool-card\s*\{[^}]*border-bottom:\s*1px solid var\(--color-line\)/su);
+    expect(ui.cards().every((card) => card.tagName === 'DETAILS' && !card.open)).toBe(true);
+    expect(ui.cards().map((card) => card.getAttribute('name'))).toEqual(Array(5).fill('okw-pool-candidates'));
+    expect(ui.expand('fixture/fast').open).toBe(true);
+    expect(ui.cardFor('fixture/under_score').querySelector('summary').textContent).toContain('line one');
     expect(styles).toMatch(/\.okw-pool-description\s*\{[^}]*field-sizing:\s*content/su);
     expect(styles).toMatch(/\.okw-pool-description\s*\{[^}]*max-height:\s*calc\(3em \+ 11px\)/su);
     expect(styles).toMatch(/\.okw-pool-description\s*\{[^}]*overflow-y:\s*auto[^}]*resize:\s*none/su);
@@ -109,10 +111,10 @@ describe('subagent pool candidate cards', () => {
     expect(ui.count()).toBe('5 candidates');
     expect(ui.description('fixture/under_score').value).toBe('line one\nline two');
     expect(ui.description('fixture/always').value).toBe('');
-    expect(ui.radioFor('fixture/under_score').checked).toBe(true);
-    expect(ui.radioFor('fixture/fast').checked).toBe(false);
+    expect(ui.isDefault('fixture/under_score')).toBe(true);
+    expect(ui.isDefault('fixture/fast')).toBe(false);
     expect(ui.cardFor('pool_a').querySelector('.okw-pool-model').textContent).toBe('pool_a');
-    const effort = ui.doc.querySelectorAll('.okw-pool-body > .okw-pool-note')[2];
+    const effort = ui.doc.querySelector('.okw-pool-toolbar .okw-pool-note');
     expect(effort.textContent).toBe('Global thinking effort: Medium');
     expect(ui.notes().some((note) => note.includes('not fixed dispatch rules'))).toBe(true);
     expect(ui.button('save').disabled).toBe(true);
@@ -121,7 +123,7 @@ describe('subagent pool candidate cards', () => {
     const ui = await install({ section: pool });
     await openMobile(ui);
     const words = ui.copy();
-    ui.cardFor('fixture/fast').querySelector('[data-template="strong"]').click();
+    ui.expand('fixture/fast').querySelector('[data-template="strong"]').click();
     expect(ui.description('fixture/fast').value).toBe(words.strongText);
     expect(ui.doc.activeElement).toBe(ui.description('fixture/fast'));
     ui.cardFor('fixture/fast').querySelector('[data-template="fast"]').click();
@@ -136,72 +138,119 @@ describe('subagent pool candidate cards', () => {
     await openMobile(ui);
     expect(ui.description('fixture/fast').value).toBe('keep fast');
   });
-  it('moves only the default candidate through the radio and discards it on cancel', async () => {
+  it('changes only the default in the open editor and discards it on cancel', async () => {
     const ui = await install({ section: pool });
     await openMobile(ui);
-    ui.radioFor('fixture/fast').click();
-    expect(ui.radioFor('fixture/fast').checked).toBe(true);
-    expect(ui.radioFor('fixture/under_score').checked).toBe(false);
+    ui.setDefault('fixture/fast');
+    expect(ui.isDefault('fixture/fast')).toBe(true);
+    expect(ui.isDefault('fixture/under_score')).toBe(false);
+    expect(ui.doc.activeElement).toBe(ui.cardFor('fixture/fast').querySelector('summary'));
     expect(ui.button('save').disabled).toBe(false);
     ui.click('cancel');
     expect(ui.posts).toEqual([]);
   });
 });
 
+const one = { defaultModel: 'fixture/under_score', models: { 'fixture/under_score': 'orig' } };
+const openChooser = async (ui) => {
+  await openMobile(ui);
+  ui.click('add');
+  await ui.settled();
+  return ui;
+};
+
 describe('subagent pool add-candidate picker', () => {
-  const one = { defaultModel: 'fixture/under_score', models: { 'fixture/under_score': 'orig' } };
-  const openChooser = async (ui) => {
-    await openMobile(ui);
-    ui.click('add');
-    await ui.settled();
-    return ui;
-  };
-  it('lists configured models without a follow entry and excludes current candidates', async () => {
+  it('shows saved selections in shared provider/search results and prevents their removal', async () => {
     const ui = await openChooser(await install({ section: one }));
-    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/fast', 'fixture/always']);
-    expect(ui.pickerRows().some((row) => row.dataset.model === '')).toBe(false);
+    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/fast', 'fixture/always', 'fixture/under_score']);
     expect(ui.chips().map((chip) => chip.textContent)).toEqual(['All', 'Provider-A', 'Provider-B']);
+    const list = ui.dialog().querySelector('[role="listbox"]');
+    expect(list.getAttribute('aria-multiselectable')).toBe('true');
+    ui.key('End', ui.chips()[0]);
+    expect(ui.doc.activeElement).toBe(ui.chips()[2]);
     ui.chips()[2].click();
-    await ui.settled();
-    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/always']);
-    ui.chips()[0].click();
-    ui.typeSearch('FAST');
-    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/fast']);
-    ui.typeSearch('under');
+    ui.typeSearch(' under ');
+    const [saved] = ui.pickerRows();
+    expect(saved.getAttribute('aria-selected')).toBe('true');
+    expect(saved.getAttribute('aria-disabled')).toBe('true');
+    saved.click();
+    ui.key('Enter');
+    expect(saved.textContent).toContain('In pool');
+    ui.typeSearch('no match');
     expect(ui.pickerRows()).toHaveLength(0);
     expect(ui.dialog().textContent).toContain('No matching models');
+    ui.click('back');
+    expect(ui.cards().map((card) => card.dataset.model)).toEqual(['fixture/under_score']);
+    expect(ui.button('save').disabled).toBe(true);
+    expect(ui.posts).toEqual([]);
   });
-  it('adds with ArrowDown/ArrowUp and Enter, focuses the new description and keeps the default', async () => {
+  it('adds and undoes across filters with keyboard while keeping the chooser open and the default intact', async () => {
     const ui = await openChooser(await install({ section: one }));
-    expect(ui.pickerRows()[0].classList.contains('is-selected')).toBe(true);
+    const chooser = ui.doc.querySelector('.okw-pool-chooser');
     ui.key('ArrowDown');
     expect(ui.pickerRows()[1].classList.contains('is-selected')).toBe(true);
-    ui.key('ArrowUp');
     ui.key('Enter');
-    await ui.settled();
-    expect(ui.doc.querySelector('.okw-pool-chooser').hidden).toBe(true);
+    expect(ui.pickerRows()[1].textContent).toContain('Pending');
+    expect(chooser.hidden).toBe(false);
+    ui.chips()[1].click();
+    ui.typeSearch('FAST');
+    ui.key('Enter');
+    expect(ui.pickerRows()[0].getAttribute('aria-selected')).toBe('true');
+    ui.chips()[0].click();
+    ui.typeSearch('always');
+    expect(ui.pickerRows()[0].getAttribute('aria-selected')).toBe('true');
+    ui.key(' ', ui.dialog().querySelector('[role="listbox"]'));
+    expect(ui.pickerRows()[0].getAttribute('aria-selected')).toBe('false');
+    expect(ui.posts).toEqual([]);
+    ui.key('Escape');
+    expect(chooser.hidden).toBe(true);
     expect(ui.cards().map((card) => card.dataset.model)).toEqual(['fixture/under_score', 'fixture/fast']);
     expect(ui.description('fixture/fast').value).toBe('');
-    expect(ui.doc.activeElement).toBe(ui.description('fixture/fast'));
-    expect(ui.radioFor('fixture/under_score').checked).toBe(true);
+    expect(ui.doc.activeElement).toBe(ui.button('add'));
+    expect(ui.isDefault('fixture/under_score')).toBe(true);
     expect(ui.button('save').disabled).toBe(false);
+  });
+});
+
+describe('subagent pool keyboard scope', () => {
+  it('restores the previous draft default when undoing a newly added default', async () => {
+    const ui = await openChooser(await install({ section: {
+      ...one, models: { ...one.models, 'fixture/always': 'Keep description' },
+    } }));
+    ui.pickerRows()[0].click();
+    ui.click('back');
+    ui.setDefault('fixture/always');
+    ui.setDefault('fixture/fast');
+    ui.click('add');
+    ui.pickerRows()[0].click();
+    ui.click('back');
+    expect(ui.cardFor('fixture/fast')).toBeUndefined();
+    expect(ui.isDefault('fixture/always')).toBe(true);
+    expect(ui.description('fixture/always').value).toBe('Keep description');
+    expect(ui.posts).toEqual([]);
   });
   it('ignores Enter during IME composition and the keyCode 229 boundary before adding once', async () => {
     const ui = await openChooser(await install({ section: one }));
     ui.typeSearch('fast');
     const start = new ui.view.Event('compositionstart', { bubbles: true });
     ui.searchInput().dispatchEvent(start);
-    ui.key('Enter', ui.searchInput(), { isComposing: true });
-    ui.key('Enter', ui.searchInput(), { keyCode: 229 });
-    expect(ui.cards()).toHaveLength(1);
-    ui.searchInput().dispatchEvent(new ui.view.Event('compositionend', { bubbles: true }));
     ui.key('Enter');
-    await ui.settled();
+    ui.key('Escape');
+    expect(ui.dialog().querySelector('.okw-pool-chooser').hidden).toBe(false);
+    expect(ui.pickerRows()[0].getAttribute('aria-selected')).toBe('false');
+    ui.searchInput().dispatchEvent(new ui.view.Event('compositionend', { bubbles: true }));
+    ui.key('Enter', ui.searchInput(), { keyCode: 229 });
+    expect(ui.pickerRows()[0].getAttribute('aria-selected')).toBe('false');
+    ui.key('Enter');
+    expect(ui.pickerRows()[0].getAttribute('aria-selected')).toBe('true');
+    ui.click('back');
     expect(ui.cards()).toHaveLength(2);
   });
   it('does not submit from a description textarea and closes with Escape back to the trigger', async () => {
     const ui = await openChooser(await install({ section: one }));
     ui.pickerRows()[0].click();
+    ui.click('back');
+    ui.expand('fixture/fast');
     await ui.settled();
     const event = ui.key('Enter', ui.description('fixture/fast'));
     await ui.settled();
@@ -293,7 +342,7 @@ describe('subagent pool locale', () => {
     await openMobile(ui);
     ui.write('fixture/under_score', 'user draft text');
     const field = ui.description('fixture/under_score');
-    const card = ui.cardFor('fixture/under_score');
+    const card = ui.expand('fixture/under_score');
     field.focus();
     const requests = ui.nativeFetch.mock.calls.length;
     await switchLocale(ui, 'zh');
@@ -305,7 +354,7 @@ describe('subagent pool locale', () => {
     expect(ui.count()).toBe('2 个候选');
     expect(ui.button('save').textContent).toBe(words.save);
     expect(ui.doc.querySelector('.okw-pool-entry-label').textContent).toBe(words.entry);
-    expect(card.querySelector('.okw-pool-default').textContent).toContain('默认候选');
+    expect(card.querySelector('.okw-pool-badge').textContent).toBe('默认候选');
     expect(ui.notes().some((note) => note.includes('不是固定派发规则'))).toBe(true);
     expect(ui.nativeFetch).toHaveBeenCalledTimes(requests);
     expect(ui.posts).toEqual([]);
@@ -319,17 +368,15 @@ describe('subagent pool empty start', () => {
   it('makes the first added candidate the default and preserves blank descriptions on save', async () => {
     const ui = await install();
     await openMobile(ui);
-    expect(ui.dialog().textContent).toContain('No separate pool yet');
     expect(ui.dialog().textContent).toContain('Currently following the main model');
     ui.click('add');
     await ui.settled();
     ui.pickerRows()[0].click();
-    expect(ui.radioFor('fixture/fast').checked).toBe(true);
+    ui.pickerRows()[1].click();
+    ui.click('back');
+    expect(ui.isDefault('fixture/fast')).toBe(true);
     expect(ui.description('fixture/fast').value).toBe('');
-    ui.click('add');
-    await ui.settled();
-    ui.pickerRows()[0].click();
-    expect(ui.radioFor('fixture/fast').checked).toBe(true);
+    ui.expand('fixture/always');
     ui.write('fixture/always', 'batch tasks');
     ui.click('save');
     await ui.settled();

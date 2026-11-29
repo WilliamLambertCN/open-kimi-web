@@ -36,7 +36,8 @@ describe('subagent pool real DOM observer', () => {
     ui.typeSearch('fast');
     await ui.settled();
     ui.chips()[0].click();
-    ui.radioFor('fixture/fast').click();
+    ui.click('back');
+    ui.setDefault('fixture/fast');
     await ui.settled();
     expect(ui.entries()).toHaveLength(2);
     expect(ui.cards()).toHaveLength(2);
@@ -65,7 +66,7 @@ describe('subagent pool real DOM observer', () => {
     expect(sheetQueries).not.toHaveBeenCalled();
     expect(chatQueries).not.toHaveBeenCalled();
     expect(ui.dialog()).not.toBeNull();
-    expect(ui.pickerRows()).toHaveLength(2);
+    expect(ui.pickerRows()).toHaveLength(3);
     expect(ui.posts).toEqual([]);
   });
   it('leaves the chat area untouched by dialog renders and reuses card nodes across re-renders', async () => {

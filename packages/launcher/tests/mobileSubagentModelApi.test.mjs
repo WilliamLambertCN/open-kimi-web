@@ -138,7 +138,7 @@ describe('subagent model metadata and effort compatibility', () => {
 describe('subagent 2.5.2 inheritance reset', () => {
   const follow = { model: '', effort: '' };
   const section = { defaultModel: 'fixture/fast', models: { 'fixture/fast': 'Retained pool' } };
-  it.each(['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0'])('enables native null only for verified %s', async (version) => {
+  it.each(['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0', '2.8.1'])('enables native null only for verified %s', async (version) => {
     const ui = install();
     ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: version }));
     await ui.authorize();
@@ -148,7 +148,7 @@ describe('subagent 2.5.2 inheritance reset', () => {
     await ui.authorize();
     expect(() => ui.api.patchFor(section, follow, [])).toThrow('cannotFollow');
   });
-  it.each(['2.5.1', '2.5.3', '2.5.2-modified', '2.6.2', '2.6.1-rc.1', '2.8.1', '2.8.0-rc.1', undefined])(
+  it.each(['2.5.1', '2.5.3', '2.5.2-modified', '2.6.2', '2.6.1-rc.1', '2.8.1-rc.1', '2.8.0-rc.1', undefined])(
     'keeps %s fail-closed', async (version) => {
       const ui = install();
       ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: version }));
@@ -203,7 +203,7 @@ describe('2.6 ordinary primary alias', () => {
 });
 
 describe('unverified primary aliases', () => {
-  it.each(['2.8.1', '2.8.0-rc.1', '3.0.0', undefined])('revokes primary and clear support for %s', async (version) => {
+  it.each(['2.8.1', '2.8.0-rc.1', '3.0.0', undefined])('revokes primary alias support for %s', async (version) => {
     const ui = install();
     const configured = { models: { primary: { provider: 'fixture', model: 'actual-primary' } } };
     ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: '2.8.0' })); await ui.authorize();
@@ -212,7 +212,9 @@ describe('unverified primary aliases', () => {
     const models = ui.api.modelsFor(configured, { items: [] });
     expect(models).toEqual([]);
     expect(() => ui.api.patchFor(undefined, { model: 'primary', effort: '' }, models)).toThrow('modelMissing');
-    expect(() => ui.api.patchFor({ defaultModel: 'primary' }, { model: '', effort: '' }, models)).toThrow('cannotFollow');
+    const clear = () => ui.api.patchFor({ defaultModel: 'primary' }, { model: '', effort: '' }, models);
+    if (version === '2.8.1') expect(clear()).toEqual({ secondary_model: null });
+    else expect(clear).toThrow('cannotFollow');
   });
 });
 
