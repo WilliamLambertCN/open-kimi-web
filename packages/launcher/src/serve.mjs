@@ -19,6 +19,7 @@ import { serveStatic } from './staticFiles.mjs';
 import { supportsTranscriptPaging, transcriptProxyPath } from './transcriptPaging.mjs';
 import { createTransportDiagnostics } from './transportDiagnostics.mjs';
 import { createUsageService, serveUsage } from './usage/routes.mjs';
+import { createWorkspaceVideo } from './workspaceVideo.mjs';
 import { createWsProxy } from './wsProxy.mjs';
 
 export const WS_PATH = '/api/v1/ws';
@@ -26,6 +27,7 @@ const DEFAULT_CLOSE_GRACE_MS = 1_000;
 
 async function serveOfficialExtension(req, res, context) {
   if (!context.officialPresentation) return false;
+  if (await context.workspaceVideo.serve(req, res)) return true;
   if (await serveCron(req, res, context.cronService)) return true;
   if (await serveSessionSize(req, res, context)) return true;
   if (await serveRequestMetrics(req, res, context)) return true;
@@ -128,10 +130,12 @@ function requestListener(context, diagnostics) {
   };
 }
 
-function closeLauncher({ server, wss, closeConnections, cronService, diagnostics, debugLog, closeGraceMs, restart }) {
+function closeLauncher({ server, wss, closeConnections, cronService, diagnostics, debugLog, closeGraceMs,
+  restart, workspaceVideo }) {
   let closing;
   async function close() {
     try {
+      workspaceVideo.close();
       await restart?.close();
       closeConnections();
       for (const client of wss.clients) client.terminate();
@@ -197,7 +201,8 @@ export async function createLauncher({
   const { wss, handleUpgrade, closeConnections } = wsProxy(diagnostics, restart);
   const usageService = createUsageService({ usageHome, usageStorageDir, fetchImpl: usageFetch });
   const requestMetricsService = createRequestMetricsService(usageHome);
-  const context = { target, publicDir, officialPresentation, officialWebVersion, scheduledTasks, usageHome,
+  const workspaceVideo = createWorkspaceVideo(target);
+  const context = { target, publicDir, officialPresentation, officialWebVersion, scheduledTasks, usageHome, workspaceVideo,
     usageService, requestMetricsService, cronService, restart, localCaRoute, metrics, fetchImpl: usageFetch };
   const server = createServer(tls, requestListener(context, diagnostics), diagnostics);
   server.on('upgrade', (req, socket, head) => {
@@ -227,6 +232,7 @@ export async function createLauncher({
     modelThinkingState: metrics.modelThinkingState,
     imagePreviewState: metrics.imagePreviewState,
     sessionMediaState: metrics.sessionMediaState,
-    close: closeLauncher({ server, wss, closeConnections, cronService, diagnostics, debugLog, closeGraceMs, restart }),
+    close: closeLauncher({ server, wss, closeConnections, cronService, diagnostics, debugLog, closeGraceMs,
+      restart, workspaceVideo }),
   };
 }

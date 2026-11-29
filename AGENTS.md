@@ -9,6 +9,7 @@
 
 `docs/plans/` 仅供本地维护，不纳入公开版本控制；以下链接在没有本地计划的克隆中不可用。
 
+- [工作区 MP4 按需预览](docs/plans/workspace-mp4-preview-v1-plan.md)
 - [Kimi Code 2.7.2 适配](docs/plans/kimi-code-272-compat-v1-plan.md)
 - [计划文档与公开历史清理](docs/plans/private-plans-history-cleanup-v1-plan.md)
 - [已完成侧栏宽度与 2.6.1-r7 发布](docs/plans/completed-sidebar-width-2.6.1-r7-release-v1-plan.md)
@@ -88,6 +89,9 @@
   自 `2.7.2-r4` 起，准确 `2.7.2` 的媒体及文件下载地址同步路由回移官方修复；未知会话先本机、后台查询归属。
   未知远端会话的直接 URL 首次可能暂指向本机；媒体 blob 请求仍按原有异步归属路由。仅结构唯一匹配时启用。
   `2.8.0` 已有官方同步媒体路由，不再套用该回移补丁。
+- 未发布的工作区 MP4 预览仅修改结构唯一匹配的 2.8.0／2.8.1 文件预览器。两个入口都复用已打开会话的文件下载接口；
+  不走 `fs:read`、主机任意路径或聊天附件。播放器按 Range 取原始字节，不为媒体文件设置大小上限。
+  授权 Cookie 仅发给单个播放地址；实际取流仍由官方后端鉴权，不允许跟随指向工作区外的链接。
 - 精确 `2.5.2` 新增只读任务和最近页支持；不为列任务调用已删除的 GET `/status` 或恢复冷会话。
   原生 agent／usage／goal／todo／task 独立 WS 帧直接透传，不补造旧 transcript 状态。
 - 全文搜索默认关闭时给出中英开启方法及扫描成本，不自动启用；普通标题筛选不受影响。

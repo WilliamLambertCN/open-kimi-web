@@ -59,6 +59,8 @@ const FILES = new Map([
   ['mobileWorkspaceSort.css', 'text/css; charset=utf-8'],
   ['forkTitleGuard.js', 'text/javascript; charset=utf-8'],
   ['imagePreviewGuard.js', 'text/javascript; charset=utf-8'],
+  ['workspaceVideoPreview.js', 'text/javascript; charset=utf-8'],
+  ['workspaceVideoPreview.css', 'text/css; charset=utf-8'],
   ['tabFeedback.js', 'text/javascript; charset=utf-8'],
   ['tabFeedback.css', 'text/css; charset=utf-8'],
   ['sideChatScroll.js', 'text/javascript; charset=utf-8'],
@@ -110,6 +112,7 @@ const SCRIPTS = [
   'desktopSessionView.js',
   'forkTitleGuard.js',
   'imagePreviewGuard.js',
+  'workspaceVideoPreview.js',
   'tabFeedback.js',
   'sideChatScroll.js',
   'notificationPermission.js',
@@ -158,6 +161,7 @@ const STYLES = [
   'sideChatModel.css',
   'serviceRestart.css',
   'chatWidth.css',
+  'workspaceVideoPreview.css',
   'mobileConversationToc.css',
 ];
 
