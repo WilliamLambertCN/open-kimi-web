@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { createServer } from 'node:net';
+import { WebSocketServer } from 'ws';
 
 export async function listenHttp(server, host = '127.0.0.1') {
   for (let attempt = 0; attempt < 32; attempt++) {
@@ -17,6 +18,11 @@ export async function listenHttp(server, host = '127.0.0.1') {
     }
   }
   throw new Error('No available HTTP fixture port in the dynamic/private range');
+}
+
+export async function listenHttpWithWebSocket(server) {
+  await listenHttp(server);
+  return new WebSocketServer({ server });
 }
 
 export async function availableHttpPort() {

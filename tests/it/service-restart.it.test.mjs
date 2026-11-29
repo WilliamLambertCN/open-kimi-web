@@ -3,9 +3,9 @@ import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket, WebSocketServer } from 'ws';
+import { WebSocket } from 'ws';
 import { createLauncher } from '../../packages/launcher/src/serve.mjs';
-import { availableHttpPort, listenHttp } from '../testkit/httpPort.mjs';
+import { availableHttpPort, listenHttpWithWebSocket } from '../testkit/httpPort.mjs';
 import { createRestartController } from '../../packages/launcher/src/restart/controller.mjs';
 
 const AUTH = 'Bearer fictional-restart-token';
@@ -44,9 +44,8 @@ async function fixture({ managed = true, enhanced = true, version = '2.5.2' } = 
       json(res, { written: true });
     }
   });
-  const wss = new WebSocketServer({ server: upstream });
+  const wss = await listenHttpWithWebSocket(upstream);
   wss.on('connection', (ws) => ws.on('message', (data) => { state.frames.push(String(data)); ws.send(data); }));
-  await listenHttp(upstream);
   cleanups.push(async () => {
     for (const ws of wss.clients) ws.terminate();
     await new Promise((resolve) => wss.close(resolve)); upstream.closeAllConnections();

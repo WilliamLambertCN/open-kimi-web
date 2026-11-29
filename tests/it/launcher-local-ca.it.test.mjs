@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkServerIdentity } from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WebSocket, WebSocketServer } from 'ws';
+import { WebSocket } from 'ws';
 import { startFrontend } from '../../packages/launcher/src/frontend.mjs';
 import { frontendOptions } from '../../packages/launcher/src/integration/supervisor.mjs';
 import { createLauncher } from '../../packages/launcher/src/serve.mjs';
-import { availableHttpPort, listenHttp } from '../testkit/httpPort.mjs';
+import { availableHttpPort, listenHttpWithWebSocket } from '../testkit/httpPort.mjs';
 import { disableLocalCa, setupLocalCa } from '../../packages/launcher/src/tls/localCaStore.mjs';
 
 const prefix = '/__open-kimi-mobile/tls/';
@@ -55,9 +55,8 @@ beforeAll(async () => {
     requests.push(req.url);
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }));
   });
-  wss = new WebSocketServer({ server: upstream });
+  wss = await listenHttpWithWebSocket(upstream);
   wss.on('connection', (ws) => ws.on('message', (data) => ws.send('echo:' + String(data))));
-  await listenHttp(upstream);
   tls = await setupLocalCa({ home, interfaces, host: '0.0.0.0' });
   const other = await setupLocalCa({ home: join(home, 'unrelated'), interfaces: {}, hostname: 'localhost' });
   wrongRoot = new X509Certificate(other.publicCa.certificate).toString();
@@ -69,8 +68,8 @@ afterAll(async () => {
   await frontend?.launcher.close();
   for (const launcher of extras) await launcher.close();
   for (const client of wss?.clients ?? []) client.terminate();
-  await new Promise((resolve) => wss?.close(resolve));
-  await new Promise((resolve) => upstream?.close(resolve));
+  if (wss) await new Promise((resolve) => wss.close(resolve));
+  if (upstream?.listening) await new Promise((resolve) => upstream.close(resolve));
   await rm(home, { recursive: true, force: true });
   await rm(publicDir, { recursive: true, force: true });
 });
