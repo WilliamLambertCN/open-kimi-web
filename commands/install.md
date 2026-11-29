@@ -3,7 +3,7 @@ description: 提供一键兼容式安装路线，或用已安装 launcher 配置
 ---
 
 帮助用户安装独立 Open Kimi Web launcher 或管理接管。安装本插件不安装、启动或卸载 launcher。用户参数：$ARGUMENTS
-`2.8.0-r1` 适配准确官方 `2.8.0` 并保留旧版支持。下载和发布状态见[正式 Release][current-release]。
+`2.8.0-r2` 适配准确官方 `2.8.0` 并保留旧版支持。下载和发布状态见[正式 Release][current-release]。
 兼容边界见 [UPSTREAM][upstream-doc]；历史记录不代替本轮验收，未记录不视为通过。
 
 严格按顺序执行：
@@ -35,7 +35,7 @@ description: 提供一键兼容式安装路线，或用已安装 launcher 配置
    `--no-integrate`／失败安装／PATH 未加载时使用输出的绝对 Node／launcher 入口，不猜默认 prefix。
    `integrate uninstall` 只撤销接管，不卸载专用 npm prefix／runtime／官方 Kimi；Windows 私有 Node User PATH 项可能保留。
    不宣称完整清理，不删除旧目录；安装器不自动登录、启动生产服务、读取真实会话或发付费调用。
-   更新后提醒用户自行重启旧 launcher／实际 backend 并刷新，不自动重启生产，也不代开 Tower。
+   更新不迁移会话；提醒用户自行重启旧 launcher／实际 backend 并刷新，不自动重启生产，也不代开 Tower。
 
 Tower 不是账号／provider 权限。入口要求 meta 的 `experimental_flags.tower === true`，实验默认 off，
 单项 `KIMI_CODE_EXPERIMENTAL_TOWER` 优先配置再回退全局实验开关；核对实际进程环境与 `KIMI_CODE_HOME`。
@@ -44,5 +44,5 @@ chip 另要求会话已开启且非 Side Chat，缺 chip 不证明功能不存�
 
 [install]: https://github.com/WilliamLambertCN/open-kimi-web#readme
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r1
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html

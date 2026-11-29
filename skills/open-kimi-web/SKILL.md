@@ -11,7 +11,7 @@ description: |
 Open Kimi Web 是**非官方**的轻量增强 launcher：默认保留 Kimi Code 官方 Web 与后端，
 在外层增加 HTTPS、直达链接、移动页面修复、供应商模型排序、工作区置顶和已归档会话永久删除。
 
-[`2.8.0-r1`][current-release] 适配官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1`。
+[`2.8.0-r2`][current-release] 适配官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1`。
 请求指标不查版本号，只在实际入口的全部代码结构匹配后启用；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
 看终端 `request metrics: active` 或首页 `open-kimi-web-request-metrics` 确认状态；不只凭增强网址判断成功。
 保留逐调用 TTFT、包含等待的平均 TPS、缓存命中和历史位置；侧聊可独立选模。
@@ -69,11 +69,21 @@ setup 建立稳定根并启用签发，不修改设备信任或网络，不启�
 `open-kimi-web tls status` 查看状态和根指纹，`open-kimi-web tls disable` 仅取消下次启动选用，不删证书或撤销手机信任。
 显式自定义证书优先；根损坏、缺失或过期明确报错，不自动换根。[详细操作][lan-ca-guide]。
 
+## 工作区 MP4 预览（2.8.0-r2）
+
+在已打开会话的文件链接或工作区文件树中点击 `.mp4`，使用原生视频控件预览。
+播放器通过已鉴权的 Range 请求按需读取原始字节，以 `video/mp4` 返回，不设置应用层文件大小上限。
+不走 `fs:read`，不先用 Base64 或 Blob 下载完整文件，也不上传给模型；普通文件和聊天附件不变。
+仅在准确官方 `2.8.0`／`2.8.1` 的已知结构唯一匹配时启用，不改变一般兼容基线 `2.8.0`，不代表全面适配 `2.8.1`。
+验证范围见 [UPSTREAM][upstream-doc]；不把桌面播放验证说成安卓实体设备已验证。
+
 ## 会话三个点菜单
 
 电脑会话行三个点打开原生右键菜单，使用其中的 Fork／分叉及置顶；原右键入口不变，不先选择源会话。
 手机三个点提供分叉、置顶／取消置顶，列表顶部“已置顶／Pinned”区显示已置顶会话，支持平铺和按工作区视图。
-手机普通原生行会先打开源会话并关闭列表，从本次原生选择后的路由确认精确 ID；不要按标题、时间或行顺序猜身份。
+手机普通原生行执行分叉或置顶时，会先打开源会话并关闭列表，从本次原生选择后的路由确认精确 ID；不要猜身份。
+`2.8.0-r2` 起，`2.8.0`／`2.8.1` 的已知结构匹配时，手机「⋯ → 复制会话 ID」不加载或跳转会话。
+复制使用官方行键或置顶区已确认的 ID，不按当前地址、标题或行顺序猜测；剪贴板不可用时用提示框手动复制。
 分叉使用正式接口，不自动重试、终止、信任或接管；失败或结果未知按提示处理，不把重复点击作为安全重试。
 置顶只沿用当前浏览器、同一站点的会话 ID 偏好，不改变工作区置顶，不跨设备或不同 IP／端口同步。
 手机置顶／取消置顶会重新加载一次并恢复列表，保留未发送的文本草稿；附件准备或上传未结束时须等待后重试。
@@ -98,13 +108,13 @@ Windows PowerShell ≥ 5.1／macOS-Linux sh 的新版命令固定 Release 版本
 正式发布前不说入口已在线可用。本地入口与 helpers 也必须同提交：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r1 --no-integrate
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r2
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r2 --no-integrate
 ```
 
 ```sh
-sh scripts/install.sh --version 2.8.0-r1
-sh scripts/install.sh --version 2.8.0-r1 --no-integrate
+sh scripts/install.sh --version 2.8.0-r2
+sh scripts/install.sh --version 2.8.0-r2 --no-integrate
 ```
 
 - 无需预装 Node／npm／Corepack／pnpm／Git／官方 Kimi，仍需联网与标准 PATH curl／tar，不是离线安装。
@@ -134,7 +144,7 @@ sh scripts/install.sh --version 2.8.0-r1 --no-integrate
 不需要 Corepack／pnpm：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r1/open-kimi-web-2.8.0-r1.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r2/open-kimi-web-2.8.0-r2.tgz
 ```
 
 仅用户明确需要源码开发且已有 Node ≥ 22／Git／Corepack 时，提供源码路线：
@@ -263,12 +273,12 @@ Windows 一键安装器加入的私有 Node User PATH 项在 r9 撤销后仍保�
 ## 安装自更新（r8 起可用）
 
 `v2.1.1-r8` 起提供 update；安装版本与固定 tgz 链接见项目 README 的“快速上手”。
-旧版可运行 `update --check`／`update`，先核对实际安装和目标 `2.8.0-r1`。
+旧版可运行 `update --check`／`update`，先核对实际安装和目标 `2.8.0-r2`。
 不要求同版重装、重跑安装器或追加 `--switch-installation`；源码仍须干净 main 跟踪 origin/main，只做快进。
 历史清理前的旧克隆不能快进：先备份改动，再重新克隆并按 README 切换接管，不强制覆盖。
 完成后用户自行重启旧 launcher／对应 backend 并刷新；独立 target 须重启实际后端，不自动开启 Tower。
 CA 需另行显式 setup，更新不会自动启用或导入手机证书。
-更新不升级用户已有官方 Kimi，官方功能取决于实际 backend；保留 `2.3.1-r2` 默认与已有显式模型配置。
+更新不升级用户已有官方 Kimi、不迁移会话；官方功能取决于实际 backend，保留 `2.3.1-r2` 默认与已有显式模型配置。
 本轮发布以[正式 Release][current-release]为准；旧版记录仅作历史参考，不借旧记录写通过。
 旧 r7 发布包不含 update，须先手动升级至 r8 或更高版本，不能直接在 r7 上运行该命令。
 用户要求更新已具备该命令的 launcher 时，先运行：
@@ -353,6 +363,6 @@ Auto 合法提交 `defaultEffort: ''`；旧版不能以空／null 或省略字�
 [upstream-menu]:
   https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#session-menus-and-opt-in-local-ca-in-241-r3
 [changelog-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/CHANGELOG.md
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r1
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
