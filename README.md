@@ -43,14 +43,14 @@
 ## 快速上手
 
 > 非官方社区项目，与 Moonshot AI 无关联。[v2.8.0-r3][current-release] 新增手机供应商管理和候选模型多选，兼容基线仍为官方 `2.8.0`。
-> 下列命令固定安装 `2.8.0-r2`，不会升级已有官方 Kimi。
+> 下列命令固定安装 `2.8.0-r3`，不会升级已有官方 Kimi。
 
 **Windows：打开 PowerShell，粘贴运行。**
 
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '2.8.0-r2'
+    $version = '2.8.0-r3'
     $github = "https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v$version/okw-install-$version.zip"
     $defaultProxy = 'https://ghfast.top'
     $proxy = $env:OPEN_KIMI_WEB_GITHUB_PROXY
@@ -59,7 +59,7 @@
     elseif ($proxy -cnotin @($defaultProxy, "$defaultProxy/")) {
         throw "OPEN_KIMI_WEB_GITHUB_PROXY must be $defaultProxy or 0 (disable)."
     }
-    $digest = '5fe521efe9d8dd719ea89305318acb0377cd9c362be1be8d80b8f1e32c736ad2'
+    $digest = 'd085c601eed744180c2911cdf7af07eaa268b8af5eca39570d7d1b753ed10028'
     $stage = Join-Path ([IO.Path]::GetTempPath()) ('okw-install-' + [Guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     $archive = Join-Path $stage 'installer.zip'
@@ -73,7 +73,7 @@
             (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -eq $digest)
     }
     try {
-        $env:OPEN_KIMI_WEB_INSTALL_SHA256 = '00161e2bdec85825b92c7f37f3fc106f9a93ce0fc1576aedf8d2d3870db3b9e1'
+        $env:OPEN_KIMI_WEB_INSTALL_SHA256 = '75eb5d55a9a3574aad4904f2f3fbaa49ba978e4ee87f8338ad494b4d00c444ef'
         $follow = @('--location', '--proto-redir', '=https', '--max-redirs', '4')
         $ready = $false
         if ($proxy) {
@@ -105,17 +105,17 @@
 ```sh
 (
   set -eu
-  version='2.8.0-r2'
+  version='2.8.0-r3'
   github="https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v$version/okw-install-$version.tar.gz"
   default_proxy='https://ghfast.top'
   proxy=${OPEN_KIMI_WEB_GITHUB_PROXY:-$default_proxy}
-  digest='64f49825ea9426e1dca72f759ff18eaefa2d4d18709584efffa1d0648c0ff084'
+  digest='f88db987d7acd00c43fee18d5970ff6c51ec6f7f7b49984e1d0c4338882a1b9f'
   case "$proxy" in
     0) proxy='' ;;
     "$default_proxy"|"$default_proxy/") ;;
     *) printf '%s\n' "OPEN_KIMI_WEB_GITHUB_PROXY must be $default_proxy or 0 (disable)." >&2; exit 1 ;;
   esac
-  export OPEN_KIMI_WEB_INSTALL_SHA256='00161e2bdec85825b92c7f37f3fc106f9a93ce0fc1576aedf8d2d3870db3b9e1'
+  export OPEN_KIMI_WEB_INSTALL_SHA256='75eb5d55a9a3574aad4904f2f3fbaa49ba978e4ee87f8338ad494b4d00c444ef'
   stage=$(mktemp -d "${TMPDIR:-/tmp}/okw-install-XXXXXXXX")
   trap 'rm -rf "$stage"' EXIT
   trap 'exit 1' HUP INT TERM
