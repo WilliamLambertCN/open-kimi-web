@@ -291,7 +291,8 @@ const PRESENTATION_ASSETS = [
   'desktopSessionView.js', 'desktopSessionView.css',
   'mobileSubagentModelApi.js', 'mobileSubagentModelView.js', 'mobileSubagentModel.js', 'mobileSubagentModel.css',
   'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js', 'subagentPool.css',
-  'forkTitleGuard.js', 'imagePreviewGuard.js', 'tabFeedback.js', 'tabFeedback.css', 'sideChatScroll.js',
+  'forkTitleGuard.js', 'imagePreviewGuard.js', 'workspaceVideoPreview.js', 'workspaceVideoPreview.css',
+  'tabFeedback.js', 'tabFeedback.css', 'sideChatScroll.js',
   'notificationPermission.js', 'completionModal.css', 'completionModal.js', 'questionCardLayout.js', 'presentation.js',
   'sessionSize.js', 'sessionSize.css', 'messageTimestamps.js', 'messageTimestamps.css', 'chatWidth.css',
   'mobileConversationTocMetadata.js', 'conversationMetadata.js',
@@ -396,6 +397,8 @@ describe('official mode end-to-end', () => {
       expect(indexText.indexOf('forkTitleGuard.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
       expect(indexText.indexOf('imagePreviewGuard.js')).toBeGreaterThan(-1);
       expect(indexText.indexOf('imagePreviewGuard.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
+      expect(indexText.split('<script type="module"')[0]).toContain('/__open-kimi-mobile/workspaceVideoPreview.js');
+      expect(indexText).toContain('/__open-kimi-mobile/workspaceVideoPreview.css');
       expect(indexText.indexOf('tabFeedback.js')).toBeGreaterThan(-1);
       expect(indexText.indexOf('tabFeedback.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
       expect(indexText).toContain('/__open-kimi-mobile/tabFeedback.css');
