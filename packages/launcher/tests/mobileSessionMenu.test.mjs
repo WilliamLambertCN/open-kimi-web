@@ -181,6 +181,14 @@ describe('native mobile session menus', () => {
     expect(workspace.outerHTML).toBe(html); expect(ui.native.root.querySelector('.actions').outerHTML).toBe(actions);
     expect(ui.doc.querySelector('.settings [data-okw-session-action]')).toBeNull();
   });
+  it('copies a pinned row without loading that session', async () => {
+    const ui = install({ pins: ['pin-1'], records: { 'pin-1': projection('pin-1') } });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(ui.view.navigator, 'clipboard', { value: { writeText } });
+    const row = ui.pinned('pin-1'); row.querySelector('.kb').click(); ui.action(row, 'copy').click(); await settled(ui);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('pin-1'); expect(ui.api.navigate).not.toHaveBeenCalled();
+    expect(ui.native.selections).not.toHaveBeenCalled(); expect(ui.action(row, 'copy').textContent).toBe('Copied');
+  });
   it('updates mounted native and pinned menus from same-tab shared locale changes', async () => {
     const ui = install({ pins: ['pin-1'], records: { 'pin-1': projection('pin-1') } });
     const row = ui.native.rows[0]; const own = ui.pinned('pin-1'); own.querySelector('.kb').click();

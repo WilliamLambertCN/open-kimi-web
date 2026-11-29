@@ -6,7 +6,7 @@
 
 ## 安装
 
-本项目不发布到 npm registry。[`v2.8.0-r1`][current-release] 适配 Kimi Code `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 支持。
+本项目不发布到 npm registry。[`v2.8.0-r2`][current-release] 适配 Kimi Code `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 支持。
 请求指标按完整代码结构决定是否启用，不按版本号限制；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
 每次调用保留 TTFT、包含等待的平均 TPS、缓存命中和侧聊独立选模。
 手机和电脑都可从设置重启受管服务。双端菜单、手机置顶、局域网 CA 和 App 安装入口保留。
@@ -20,6 +20,14 @@ CI、交付包及发布结果以[Release 页面][current-release]为准，未记
 继续使用官方原版后端，不增加引擎。手机消息目录沿用官方分页；保留原有定时任务的只读查看、子模型选择和双端一键重启。
 桌面和手机尺寸下已验证单次请求指标、局部图片等比预览，以及切换主模型时保留其支持的思考档位。
 会话媒体地址问题由官方 `2.8.0` 修复，不重复应用旧补丁。详见[兼容与验证记录](../../UPSTREAM.md#kimi-code-280-adaptation)。
+
+### 工作区 MP4 预览（2.8.0-r2）
+
+在已打开会话的文件链接或工作区文件树中点击 `.mp4`，可用原生视频控件播放、暂停和跳转。
+播放器通过已鉴权的 Range 请求按需读取原始字节，以 `video/mp4` 返回，不设置应用层文件大小上限。
+不走 `fs:read`，不先用 Base64 或 Blob 下载完整文件，也不上传给模型；普通文件和聊天附件不变。
+仅在准确官方 `2.8.0`／`2.8.1` 的已知结构唯一匹配时启用；一般兼容基线仍为 `2.8.0`，不代表全面适配 `2.8.1`。
+验证范围见 [UPSTREAM](../../UPSTREAM.md#workspace-mp4-preview-and-mobile-session-id-copy-280-r2)。
 
 ### 已发布的官方 2.7.2 适配与保留的 2.6 支持
 
@@ -131,7 +139,7 @@ macOS／arm64、Windows 真注册表／新终端及实体手机未全面验收�
 不需要 Corepack／pnpm；首次安装且尚未接管时使用固定 URL：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r1/open-kimi-web-2.8.0-r1.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r2/open-kimi-web-2.8.0-r2.tgz
 open-kimi-web integrate install
 ```
 
@@ -281,8 +289,10 @@ r4起不按版本号限制请求指标，完整核对实际入口代码后启用
 - **电脑**：会话行三个点打开官方原生右键菜单，可直接选择 Fork／分叉、置顶等操作；原右键入口不变。
   不先选中源会话。键盘打开后可用方向键、Home／End 选择，Escape 关闭并返回触发按钮，Tab 正常离开菜单。
 - **手机**：会话三个点新增分叉、置顶／取消置顶；列表顶部“已置顶／Pinned”区展示置顶会话，平铺和按工作区均可用。
-  普通原生会话行会先打开源会话并关闭列表，通过这次原生选择后的路由确认精确 ID，再执行操作；
+  普通原生会话行执行分叉或置顶时，会先打开源会话并关闭列表，通过这次原生选择后的路由确认精确 ID；
   已置顶区的行使用已确认的 ID，不按标题、时间或行顺序猜身份。
+  `2.8.0-r2` 起，在 `2.8.0`／`2.8.1` 的已知结构匹配时，可点一行的「⋯ → 复制会话 ID」，不加载或跳转会话。
+  如果浏览器不允许写入剪贴板，可在提示框中手动复制。
 
 分叉调用官方接口，新会话保留 `Fork:` 标记。忙碌、被其它进程占用、网络失败或结果未知时按提示处理，
 不会自动重试、终止源会话、授信或接管，源会话仍保留。
@@ -496,7 +506,7 @@ fork 会话在官方 Web 中完成回合后，自动标题生成不会抹掉仍�
 
 样式与脚本随 launcher 发布，不写入官方缓存；更新 launcher 后仍需自行结束旧进程并重启，
 再刷新或重新打开页面，本轮不会自动重启生产。`--web-dir` 不注入展示层及主题功能。
-`2.8.0-r1` 适配官方 UI `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 的兼容路径。见 [Release 页面][current-release]。
+`2.8.0-r2` 适配官方 UI `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 的兼容路径。见 [Release 页面][current-release]。
 准确后端、界面与门禁记录见 [UPSTREAM][upstream-doc]；不把源码更新当作已运行的旧服务更新。
 r1 适配、r2 默认／发布与供应商保存记录属于历史，不视为本轮验收。
 r9 完整官方 app 源码实测使用虚构 API，交付包浏览器与线上核验独立于源码实测，不充作新版验收。
@@ -548,7 +558,7 @@ open-kimi-web update           # 更新同一安装，不自动重启
 open-kimi-web update --help
 ```
 
-**升级到 `2.8.0-r1`：** 运行 `update --check` 确认实际安装和目标版本，再运行 `update`。
+**升级到 `2.8.0-r2`：** 运行 `update --check` 确认实际安装和目标版本，再运行 `update`。
 一键／npm 安装无需同版本重装、重跑安装器或追加 `--switch-installation`；源码仍仅允许跟踪 origin/main 的干净 main 快进。
 完成后自行停止旧 launcher／受管后端，重新运行 `kimi web --host` 并刷新；独立 target 须自行重启实际 backend。
 局域网 CA 需另行执行一次 `open-kimi-web tls setup`；更新不会自动启用，也不会替手机导入证书。
@@ -644,7 +654,7 @@ MIT — 见包内 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。含 Moonshot AI 的 M
 
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r1
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md

@@ -8,6 +8,7 @@ import { IMAGE_PREVIEW_ASSET_PREFIX, patchOfficialImagePreview } from './officia
 import { SESSION_MEDIA_ASSET_PREFIX, patchOfficialSessionMedia } from './officialSessionMedia.mjs';
 import { patchOfficialStreaming } from './officialStreaming.mjs';
 import { VIDEO_ASSET_PREFIX, patchOfficialWorkspaceVideo } from './officialWorkspaceVideo.mjs';
+import { MOBILE_SESSION_IDS_PREFIX, patchMobileSessionIds } from './officialMobileSessionIds.mjs';
 import { resolveStaticPath, serveStatic } from './staticFiles.mjs';
 
 const SOURCE_LIMIT = 16 * 1024 * 1024;
@@ -49,7 +50,8 @@ function patchBundle(text, version) {
   const state = (result) => result.patched ? 'active' : 'incompatible-bundle';
   const video = patchOfficialWorkspaceVideo(media.text, version);
   const prefix = video.patched ? VIDEO_ASSET_PREFIX : bundlePrefix(version, { media, image, thinking, streaming, metrics });
-  return { state: state(metrics), patched: video.text, prefix,
+  const patched = patchMobileSessionIds(video.text, version);
+  return { state: state(metrics), patched, prefix: patched === video.text ? prefix : MOBILE_SESSION_IDS_PREFIX,
     streamingState: version === '2.6.3' ? state(streaming) : 'disabled',
     modelThinkingState: ['2.7.2', '2.8.0'].includes(version) ? state(thinking) : 'disabled',
     imagePreviewState: ['2.7.2', '2.8.0'].includes(version) ? state(image) : 'disabled',
@@ -96,8 +98,8 @@ export function metricsHtml(html, metrics) {
 
 export async function serveMetricsAssets(req, res, { publicDir, metrics }) {
   const path = (req.url ?? '').split('?')[0];
-  const prefixes = [VIDEO_ASSET_PREFIX, METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX, THINKING_ASSET_PREFIX,
-    THINKING_PREVIEW_ASSET_PREFIX, IMAGE_PREVIEW_ASSET_PREFIX, SESSION_MEDIA_ASSET_PREFIX];
+  const prefixes = [MOBILE_SESSION_IDS_PREFIX, VIDEO_ASSET_PREFIX, METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX,
+    THINKING_ASSET_PREFIX, THINKING_PREVIEW_ASSET_PREFIX, IMAGE_PREVIEW_ASSET_PREFIX, SESSION_MEDIA_ASSET_PREFIX];
   const prefix = prefixes.find((value) => path === value || path.startsWith(`${value}/`));
   if (!prefix) return false;
   const transformAsset = (source, file) => {

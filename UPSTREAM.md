@@ -17,7 +17,7 @@ or a vendored transcript implementation.
   Exact npm runtime checks are summarized below and in `liveTestedServerVersions`; they are not a full protocol guarantee.
   Missing-install preparation and metadata-failure UI fallback select exact `2.8.0`.
   Existing usable CLIs are reused. This adaptation does not upgrade user CLIs, restart production services or change networking.
-- Open Kimi Web `2.8.0-r1` is the package for this adaptation. See [the Release page][current-release] for downloads.
+- Open Kimi Web `2.8.0-r2` retains this baseline. See [the Release page][current-release] for downloads.
   Exact 2.7.2 and 2.8.0 use paginated v1 session listings, native archive deletion and native streaming.
   Managed web restart must not treat a session inventory as permission to stop either backend.
   Request metric values, formulas and accessible labels are unchanged, with no native hover tooltip.
@@ -33,9 +33,40 @@ or a vendored transcript implementation.
   statistics and safe self-update boundaries remain unchanged. No user CLI upgrade or production restart is automatic.
 - Machine-readable inspected versions, exact integrity values and historical contracts: `upstream.json`.
 
+## Workspace MP4 preview and mobile session ID copy (2.8.0-r2)
+
+Since `2.8.0-r2`, clicking a `.mp4` file link in the active session or its workspace tree opens native video controls.
+Both entrypoints use the active session's file download API. The player requests original bytes through authenticated Range
+requests, served as `video/mp4`. There is no application-level file size limit. The preview does not use `fs:read`, Base64 or
+Blob to download the whole file first, and does not upload the video to a model.
+Ordinary files and chat attachments are unchanged.
+The authorization cookie is scoped to one playback URL; the official backend still authenticates the media requests.
+Downloads do not follow redirects or links outside the workspace.
+
+The mobile session row's `⋯` menu adds Copy session ID without selecting, loading or navigating to that session.
+Flat and grouped rows use the official row ID; pinned rows use their confirmed ID, not the current URL, title or sort order.
+If clipboard access fails, a prompt lets the user copy the ID manually. Rows without a confirmed ID do not show the copy action.
+
+Both patches require unique matches for the known bundle structures of exact official `2.8.0` or `2.8.1`.
+Unknown structures and custom web directories are untouched. The general compatibility baseline remains `2.8.0`;
+these focused patches do not establish full `2.8.1` compatibility or widen other protocol support.
+
+Verification scope:
+
+- With a real official backend and the `2.8.0` web bundle on desktop, both entrypoints played H.264 files of 6,990,087 bytes
+  (about 6.7 MiB) and 47,996,215 bytes (about 45.8 MiB). Play, pause, unbuffered seeking and HTTP 206 responses were verified.
+  The larger video began playing after about 0.5 MB had transferred, before the download completed.
+- With the `2.8.1` web bundle and a real official backend, the larger video played and sought through the session file link.
+- Mobile-size browser checks covered Copy session ID on both versions. These are not physical-phone checks.
+  Video playback on a physical Android device has not been verified.
+
+Updating does not upgrade an existing official CLI, migrate sessions or restart services automatically.
+Restart the old launcher and refresh the page manually after updating. Release-specific CI, package and online delivery
+checks remain separate from the focused checks above.
+
 ## Kimi Code 2.8.0 adaptation
 
-`2.8.0-r1` uses the [official 2.8.0 npm package][kimi-280], not a modified backend.
+Since `2.8.0-r1`, the launcher uses the [official 2.8.0 npm package][kimi-280], not a modified backend.
 Exact 2.8.0 reports KAP `1.0.0`. The verified package was run in isolation with an empty home and a fictional local provider.
 
 - The mobile message outline follows the new native transcript rows. A narrow viewport listed the latest ten turns,
@@ -213,7 +244,7 @@ older release results.
 
 This section retains the exact 2.6.0/2.6.1 adaptation and its historical checks.
 The 2.6.1-r9 installation commands, package/plugin version and 2.6.1 installer/fallback pins belonged to that release;
-current 2.7.2-r1 defaults and differences are documented above. No existing official CLI is upgraded automatically.
+current 2.8.0-r2 defaults and differences are documented above. No existing official CLI is upgraded automatically.
 
 The exact 2.6.1 release fixes long-session replay performance and usage-anchored token counting/compaction.
 Its 638 `dist-web` files are byte-identical to 2.6.0, including the entry bundle, so the UI and patch decisions stay the same.
@@ -413,7 +444,8 @@ These are upstream features and policy changes, not new implementations by Open 
 
 The launcher transparently proxies the official interaction protocol; it does not maintain a conversion layer,
 replace idle-session state, or claim these changes for older user-selected backends.
-Metadata failure falls back to exact UI `2.8.0` in `2.8.0-r1` and `2.7.2` in `2.7.2-r4`; explicit frontend pins take precedence.
+Metadata failure uses exact UI `2.8.0` since `2.8.0-r1`; the earlier `2.7.2-r4` uses `2.7.2`.
+Explicit frontend pins take precedence.
 The actual selected frontend version, including explicit pins, still drives Side Chat injection;
 UI >=2.3.0 retains native scrolling, while exact legacy 2.1.1/2.2.0 UI keeps its guard.
 Mobile reminder keys are isolated at window capture before native document capture: Escape only closes the reminder,
@@ -607,7 +639,7 @@ internal, loopback, IPv6 link-local and other virtual-adapter filters. This does
 
 ## Compatibility-first installation
 
-The `2.8.0-r1` installer prepares fixed official Kimi `2.8.0` only when discovery confirms no usable installation exists.
+The `2.8.0-r2` installer prepares fixed official Kimi `2.8.0` only when discovery confirms no usable installation exists.
 The older `2.7.2-r4` installer prepares `2.7.2`. An explicit reuse message distinguishes official Kimi from
 the installer source, Node runtime and launcher Release.
 Reuse does not download or upgrade that official CLI, although launcher/runtime downloads may be needed.
@@ -668,7 +700,7 @@ Release assets retain matching SHA-256 checks. Actual platform checks have limit
 PowerShell forwards the coordinator's double-dash options unchanged, for example:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r1 --no-integrate
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r2 --no-integrate
 ```
 
 `--version` selects the formal launcher Release, not the script revision or official Kimi version.
@@ -696,7 +728,7 @@ Official Kimi that was already on PATH remains available; one that previously ne
 The dedicated prefix retains standard npm-global identity for `update`; the updater searches adjacent npm before PATH.
 Package-only users must execute that prefix's launcher with the selected absolute Node path, rather than a bare node,
 default npm root or an older PATH command. The installer prints absolute Node/launcher commands, with `&` for PowerShell.
-Existing users can check for `2.8.0-r1` with `update --check` and install it with `update`.
+Existing users can check for `2.8.0-r2` with `update --check` and install it with `update`.
 No same-version reinstall, installer rerun or installation switch is required. Source updates still require clean main
 tracking origin/main and a fast-forward. Restart and refresh remain manual; historical tags and remaining assets are unchanged.
 Some older tgz assets were withdrawn in earlier releases.
@@ -989,8 +1021,8 @@ reader scrolls away, then blocks only that bottom assignment on the Side Chat
 body. Scrolling back to the bottom resumes following. Other scroll containers
 and user-provided `--web-dir` builds are untouched.
 
-By default the launcher resolves the web bundle version from the target server. When metadata is unavailable,
-`2.8.0-r1` falls back to exact `2.8.0`; `2.7.2-r4` falls back to `2.7.2`.
+By default the launcher resolves the web bundle version from the target server. If metadata is unavailable,
+the 2.8.0 release line has used exact `2.8.0` since `2.8.0-r1`; the earlier `2.7.2-r4` uses `2.7.2`.
 The selected frontend version drives compatibility injection.
 `--web-version` / `OPEN_KIMI_WEB_VERSION` pins the official frontend version;
 it does not pin or upgrade the backend. `--web-dir` / `OPEN_KIMI_WEB_DIR`
@@ -1054,7 +1086,7 @@ but the full artifacts were not recaptured, so these snapshots do not claim
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
 [release241r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r1
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
 [official-252-changelog]:
   https://github.com/MoonshotAI/kimi-code/blob/1c142a007c10e881602690def96057c23a2baa12/apps/kimi-code/CHANGELOG.md
 [official-231-release]: https://github.com/MoonshotAI/kimi-code/releases/tag/%40moonshot-ai/kimi-code%402.3.1
