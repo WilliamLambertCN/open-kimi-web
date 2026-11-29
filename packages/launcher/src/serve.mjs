@@ -12,6 +12,7 @@ import { serveModelDiscovery } from './modelDiscovery.mjs';
 import { createRequestMetricsService, serveRequestMetrics } from './metrics/routes.mjs';
 import { addMobilePresentation, servePresentationAsset } from './officialPresentation.mjs';
 import { metricsHtml, prepareMetricsAssets, serveMetricsAssets } from './metricsAssets.mjs';
+import { poolFileCapability, servePoolRemoval } from './poolRemoval.mjs';
 import { serveSessionSize } from './sessionSize.mjs';
 import { createRestartController } from './restart/controller.mjs';
 import { guardRestartWrites, serveRestart } from './restart/routes.mjs';
@@ -27,6 +28,7 @@ const DEFAULT_CLOSE_GRACE_MS = 1_000;
 
 async function serveOfficialExtension(req, res, context) {
   if (!context.officialPresentation) return false;
+  if (await servePoolRemoval(req, res, context)) return true;
   if (await context.workspaceVideo.serve(req, res)) return true;
   if (await serveCron(req, res, context.cronService)) return true;
   if (await serveSessionSize(req, res, context)) return true;
@@ -93,7 +95,7 @@ async function serveFrontendFiles(req, res, context) {
   if (officialPresentation && await servePresentationAsset(req, res)) return true;
   if (await serveMetricsAssets(req, res, context)) return true;
   const transformHtml = officialPresentation ? (html) => addMobilePresentation(metricsHtml(html, metrics), {
-    officialWebVersion, requestMetricsState: metrics.state,
+    officialWebVersion, requestMetricsState: metrics.state, poolFileEdit: poolFileCapability(context),
   }) : undefined;
   return serveStatic(publicDir, req, res, transformHtml);
 }

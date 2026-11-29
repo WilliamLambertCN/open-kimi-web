@@ -6,7 +6,7 @@
 
 ## 安装
 
-本项目不发布到 npm registry。[`v2.8.0-r2`][current-release] 适配 Kimi Code `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 支持。
+本项目不发布到 npm registry。[`v2.8.0-r3`][current-release] 适配 Kimi Code `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 支持。
 请求指标按完整代码结构决定是否启用，不按版本号限制；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
 每次调用保留 TTFT、包含等待的平均 TPS、缓存命中和侧聊独立选模。
 手机和电脑都可从设置重启受管服务。双端菜单、手机置顶、局域网 CA 和 App 安装入口保留。
@@ -136,7 +136,7 @@ macOS／arm64、Windows 真注册表／新终端及实体手机未全面验收�
 ### 手动 npm 安装（已有 Node ≥ 22／npm）
 
 此路线只装 launcher，需自行准备可运行的官方 Kimi；官方 npm `2.8.0` 需 Node ≥ 22.19.0，Windows 仍需 Git Bash。
-不需要 Corepack／pnpm；首次安装且尚未接管时使用固定 URL：
+不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.8.0-r2` 下载地址：
 
 ```sh
 npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r2/open-kimi-web-2.8.0-r2.tgz
@@ -168,7 +168,7 @@ kimi web --host
 
 ### 安装到手机桌面
 
-`2.4.1-r2` 起提供 PWA 清单、安装图标和双端入口；本轮正式发布状态以[Release][current-release]为准。
+`2.4.1-r2` 起提供 PWA 清单、安装图标和电脑、手机两端的入口。
 默认官方增强模式中，手机打开会话／工作区抽屉，点击使用统计后的“安装到桌面”；桌面侧栏同样提供入口。
 Android Chrome 等支持的浏览器可点击“安装”；没有弹出安装提示时按面板指引使用浏览器菜单。
 iPhone／iPad 在 Safari 中打开，使用分享 → 添加到主屏幕；若系统显示“作为 Web App 打开”，保持开启。
@@ -183,7 +183,7 @@ iPhone／iPad 在 Safari 中打开，使用分享 → 添加到主屏幕；若�
 
 ### 局域网证书
 
-`2.4.1-r3` 起提供此功能，正式发布状态见[Release][current-release]；旧 `2.4.1-r2` 包没有以下命令。
+`2.4.1-r3` 起提供此功能；旧 `2.4.1-r2` 包没有以下命令。
 升级到支持此功能的版本后，在日常启动所用的同一 `OPEN_KIMI_WEB_HOME` 中执行一次：
 
 ```sh
@@ -212,6 +212,13 @@ disable 不删除证书、不撤销手机上的信任、不影响已运行服务
 配置保存在 `${OPEN_KIMI_WEB_HOME:-~/.open-kimi-web}/tls/local-ca`，请保管好目录中的私钥，勿分享或放进静态目录。
 Windows 上文件 mode 不等于完整的访问控制设置，请使用仅自己可访问的用户目录。
 
+### 手机管理供应商（2.8.0-r3）
+
+在“会话设置 → 模型供应商”打开官方管理页，可添加、编辑或删除供应商及其模型。
+调整模型列表后点“保存”，再打开候选池就能选到新模型，无需刷新。
+此入口仅在官方 `2.8.0`／`2.8.1` 的已知组件结构唯一匹配时启用，不另存 API Key，也不修改自定义 Web 目录。
+一般兼容基线仍为 `2.8.0`。实测范围见 [UPSTREAM][upstream-provider-pool]。
+
 ### 子代理候选池与说明
 
 电脑从“设置 → 智能体与会话 → 子智能体 → 管理候选池”进入；手机从会话设置的“管理候选池”进入。
@@ -223,8 +230,12 @@ Windows 上文件 mode 不等于完整的访问控制设置，请使用仅自己
 
 点击保存才写官方配置，保留主模型和全局思考档位。同项在其它页面修改时提示冲突并保留草稿，成功后重新回读核对。
 新增模型须适用于保留的全局思考档位，不兼容时报错，不悄悄降低档位。
-官方接口不能单项删除候选，因此不提供删除按钮，也不先清空再重建。
-已用准确官方 `2.6.1` 后端验证；外部后端需提供相同配置协议。此功能从 `2.6.1-r4` 提供。
+`2.8.0-r3` 起，“添加候选模型”可跨供应商连续多选。切换供应商或搜索会保留勾选；再点本次新增项即可撤回。
+“完成选取”返回候选列表。点开一行可以改说明或设为默认候选；点“保存”才写入，取消则放弃草稿。
+在受管的官方 `2.8.0`／`2.8.1` 中，展开已保存的候选可将它从池中移除。确认后立即生效，无需重启；供应商里的模型仍然保留。
+要移除默认候选，先将另一项设为默认并保存。移除最后一项会恢复跟随主模型，并清除独立候选池的设置。
+外接 `--target` 不会改本机配置。不支持的文件写法或配置冲突会报错，不清空候选池重建。
+候选池从 `2.6.1-r4` 起提供，曾在官方 `2.6.1` 上验证。多选在官方 `2.8.1` 上验证；外部后端需提供相同配置协议。
 手机点“管理候选池”没能打开弹层时，入口会提示未打开并可再点重试；弹层关闭后可以重新打开。
 原生弹层失败及关闭后的恢复已验证；未复现的设备点击问题仍待定位，不宣称所有情况都已解决。
 候选项从 `2.6.1-r6` 起改为扁平分隔列表；说明字段按内容显示一至两行，更多内容在字段内部滚动。
@@ -284,7 +295,7 @@ r4起不按版本号限制请求指标，完整核对实际入口代码后启用
 
 ## 会话三个点菜单
 
-`2.4.1-r3` 起提供以下入口，正式发布状态见[Release][current-release]。
+`2.4.1-r3` 起提供会话菜单增强。
 
 - **电脑**：会话行三个点打开官方原生右键菜单，可直接选择 Fork／分叉、置顶等操作；原右键入口不变。
   不先选中源会话。键盘打开后可用方向键、Home／End 选择，Escape 关闭并返回触发按钮，Tab 正常离开菜单。
@@ -506,7 +517,7 @@ fork 会话在官方 Web 中完成回合后，自动标题生成不会抹掉仍�
 
 样式与脚本随 launcher 发布，不写入官方缓存；更新 launcher 后仍需自行结束旧进程并重启，
 再刷新或重新打开页面，本轮不会自动重启生产。`--web-dir` 不注入展示层及主题功能。
-`2.8.0-r2` 适配官方 UI `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 的兼容路径。见 [Release 页面][current-release]。
+`2.8.0-r3` 的一般兼容基线为官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 的兼容路径。见 [Release 页面][current-release]。
 准确后端、界面与门禁记录见 [UPSTREAM][upstream-doc]；不把源码更新当作已运行的旧服务更新。
 r1 适配、r2 默认／发布与供应商保存记录属于历史，不视为本轮验收。
 r9 完整官方 app 源码实测使用虚构 API，交付包浏览器与线上核验独立于源码实测，不充作新版验收。
@@ -558,7 +569,7 @@ open-kimi-web update           # 更新同一安装，不自动重启
 open-kimi-web update --help
 ```
 
-**升级到 `2.8.0-r2`：** 运行 `update --check` 确认实际安装和目标版本，再运行 `update`。
+**升级到 `2.8.0-r3`：** 运行 `update --check` 确认实际安装和目标版本，再运行 `update`。
 一键／npm 安装无需同版本重装、重跑安装器或追加 `--switch-installation`；源码仍仅允许跟踪 origin/main 的干净 main 快进。
 完成后自行停止旧 launcher／受管后端，重新运行 `kimi web --host` 并刷新；独立 target 须自行重启实际 backend。
 局域网 CA 需另行执行一次 `open-kimi-web tls setup`；更新不会自动启用，也不会替手机导入证书。
@@ -654,11 +665,13 @@ MIT — 见包内 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。含 Moonshot AI 的 M
 
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r2
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
 [changelog-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/CHANGELOG.md
+[upstream-provider-pool]:
+  https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#mobile-providers-and-candidate-multiselect-280-r3
 [upstream-layout]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#subagent-pool-layout-261-r6
 [upstream-menu]:
   https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#session-menus-and-opt-in-local-ca-in-241-r3

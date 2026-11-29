@@ -4,20 +4,33 @@
   const copy = () => window.__okwLocale?.current() === 'zh' ? {
     title: '子代理候选池', manage: '管理候选池', entry: '候选模型与选择说明',
     entryHint: '为主代理配置可选模型，并说明各自适合的任务。',
-    intro: '说明供主代理选择子模型时参考，不是固定派发规则。现有候选和全局思考档位保持不变。',
-    single: '只有一个候选时，官方固定使用该模型；多个候选时才向主代理开放模型选择。',
+    intro: '说明供主代理选择子模型时参考，不是固定派发规则。',
+    single: '只有一个候选时固定使用该模型；多个候选时由主代理选择。',
     inherited: '当前跟随主模型。添加候选并保存后，将启用独立的子代理模型池。',
-    count: (count) => `${count} 个候选`, default: '默认候选', description: '给主代理的选择说明',
+    count: (count) => `${count} 个候选`, addedCount: (count) => `本次新增 ${count} 个`,
+    default: '默认候选', setDefault: '设为默认候选', description: '给主代理的选择说明', noDescription: '未填写说明',
     placeholder: '说明该模型擅长什么、何时使用，以及速度或能力方面的取舍…',
     templates: '填入常用说明（可继续修改）', strong: '大哥 · 难题攻坚', fast: '小弟 · 快速执行',
     strongText: '适合复杂推理、疑难排查和方案审查；能力较强但响应较慢，简单执行任务优先交给更快的候选。',
     fastText: '适合目标明确的简单实现、批量修改与整理；执行较快但复杂推理能力有限，遇到难题及时交给更强的候选。',
     openFailed: '候选池未能打开，请重试。',
-    add: '添加候选模型', back: '返回候选池', choose: '从已配置模型中选择',
-    search: '搜索模型或供应商…', noModels: '没有可添加的模型。请先在供应商设置中配置模型。',
-    empty: '尚未配置独立候选池。添加模型后，可填写说明并选择默认候选。',
+    add: '添加候选模型', back: '完成选取', choose: '从已配置模型中选择',
+    chooseHint: '可连续选择多个模型；再次选择可撤销本次新增。',
+    noModels: '没有可添加的模型。请先在供应商设置中配置模型。',
     effort: '全局思考档位', auto: '沿用模型默认',
-    deletion: '官方接口暂不支持单独移除候选；此处只添加候选、编辑说明与默认选择，不先清空重建。',
+    remove: '从候选池移除', removeUnavailable: '当前页面不支持移除已保存的候选。',
+    removeDraft: '请先保存或取消未保存的改动，再移除候选。',
+    removeDefault: '请先将另一候选设为默认并保存。',
+    removeTitle: '从候选池移除模型？', removeName: (name) => `将移除「${name}」及其候选说明。`,
+    removeScope: '只影响子代理候选池，不会删除供应商中的模型，也不会更改主模型。',
+    followTitle: '移除最后一项并恢复跟随主模型？',
+    followScope: '将移除独立候选池及其说明和思考档位，此后子代理跟随主模型。供应商中的模型不会删除。',
+    confirmRemove: '确认移除', confirmFollow: '移除并恢复跟随', removing: '正在移除并核对…',
+    removeCanceled: '已取消移除。', removed: '已移除候选并回读确认。', followed: '已移除最后一项，子代理现跟随主模型。',
+    removeOpenFailed: '未能打开移除确认，请重试。',
+    reloadPool: '重新读取候选池', removeChanged: '候选池设置已变化。请重新读取候选池，再决定是否移除。',
+    configLayout: '当前配置结构不支持此移除操作。请重新读取候选池，或通过官方 CLI 调整。',
+    removeUnconfirmed: '未能确认移除结果。请重新读取候选池核对，不要直接重试移除。',
     save: '保存', cancel: '取消', close: '关闭', retry: '重试', saved: '已保存并回读确认。',
     loading: '正在加载候选池…', saving: '正在保存并核对…',
     configChanged: '相同设置已在其它页面修改。草稿已保留；取消后重新打开，以读取最新配置。',
@@ -25,11 +38,12 @@
   } : {
     title: 'Subagent model pool', manage: 'Manage pool', entry: 'Candidates and selection descriptions',
     entryHint: 'Choose the available subagent models and explain when to use each one.',
-    intro: 'Descriptions guide the main agent; they are not fixed dispatch rules. Existing candidates and effort are preserved.',
-    single: 'With one candidate, the model is fixed. Multiple candidates let the main agent choose a subagent model.',
-    inherited: 'Currently following the main model. Adding and saving a candidate enables a separate subagent pool.',
-    count: (count) => `${count} candidates`, default: 'Default candidate',
-    description: 'Selection description for the main agent',
+    intro: 'Descriptions guide the main agent; they are not fixed dispatch rules.',
+    single: 'With one candidate, the model is fixed. With more than one, the main agent can choose.',
+    inherited: 'Currently following the main model. Add and save candidates to use a separate pool.',
+    count: (count) => `${count} ${count === 1 ? 'candidate' : 'candidates'}`, addedCount: (count) => `${count} added`,
+    default: 'Default candidate', setDefault: 'Set as default candidate',
+    description: 'Selection description for the main agent', noDescription: 'No description yet',
     placeholder: 'Describe suitable tasks, strengths, and speed or reasoning trade-offs…',
     templates: 'Use a description template, then edit it',
     strong: 'Big brother · Hard problems', fast: 'Little brother · Fast tasks',
@@ -38,12 +52,25 @@
     fastText: 'Use for well-defined simple implementations, batch edits, and organization. ' +
       'Fast but weaker at complex reasoning; hand difficult problems to a stronger candidate.',
     openFailed: 'The model pool could not open. Please try again.',
-    add: 'Add candidate model', back: 'Back to pool', choose: 'Choose a configured model',
-    search: 'Search models or providers…', noModels: 'No models available to add. Configure models in provider settings first.',
-    empty: 'No separate pool yet. Add a model, write its description, and choose a default candidate.',
+    add: 'Add candidates', back: 'Done selecting', choose: 'Choose from configured models',
+    chooseHint: 'Select as many models as you need. Select an addition again to undo it.',
+    noModels: 'No models available to add. Configure models in provider settings first.',
     effort: 'Global thinking effort', auto: 'Use model defaults',
-    deletion: 'The official API cannot remove individual candidates. This editor adds candidates and edits descriptions or ' +
-      'the default; it never clears and rebuilds the pool.',
+    remove: 'Remove from pool', removeUnavailable: 'This page does not support removing saved candidates.',
+    removeDraft: 'Save or cancel your unsaved changes before removing a candidate.',
+    removeDefault: 'Set another candidate as the default and save first.',
+    removeTitle: 'Remove model from the pool?', removeName: (name) => `“${name}” and its candidate description will be removed.`,
+    removeScope: 'Only the subagent pool changes. The provider model and the main model stay as they are.',
+    followTitle: 'Remove the last candidate and follow the main model?',
+    followScope: 'This removes the separate pool, its description and thinking effort. Subagents will follow the main model. ' +
+      'The provider model will not be deleted.',
+    confirmRemove: 'Confirm removal', confirmFollow: 'Remove and follow main model', removing: 'Removing and checking…',
+    removeCanceled: 'Removal canceled.', removed: 'Candidate removed and verified with the server.',
+    followed: 'Last candidate removed. Subagents now follow the main model.',
+    removeOpenFailed: 'The removal confirmation could not open. Please try again.',
+    reloadPool: 'Reload the pool', removeChanged: 'Pool settings changed. Reload the pool before deciding whether to remove.',
+    configLayout: 'This configuration does not support removal here. Reload the pool or use the official CLI.',
+    removeUnconfirmed: 'Removal could not be confirmed. Reload the pool to check before trying again.',
     save: 'Save', cancel: 'Cancel', close: 'Close', retry: 'Retry', saved: 'Saved and verified with the server.',
     loading: 'Loading the model pool…', saving: 'Saving and checking…',
     configChanged: 'The same setting changed on another page. Your draft is kept; cancel and reopen to load the latest config.',
@@ -78,7 +105,7 @@
     field.style.height = `${Math.min(contentHeight, maximum)}px`;
     field.style.overflowY = contentHeight > maximum ? 'auto' : 'hidden';
   };
-  const resizeDescriptions = (ui) => ui.cardNodes.forEach((card) => fitDescription(card.description));
+  const resizeDescriptions = (ui) => ui.cardNodes.forEach((card) => { if (card.root.open) fitDescription(card.description); });
   const entry = (mobile) => {
     const section = node('div', `okw-pool-entry${mobile ? ' is-mobile' : ''}`);
     const main = node('div', 'okw-pool-entry-main');
@@ -96,6 +123,29 @@
     text(ui.label, words.entry); text(ui.hint, words.entryHint); text(ui.trigger, words.manage);
     text(ui.error, words.openFailed);
   };
+  const buildConfirmation = () => {
+    const root = node('dialog', 'okw-pool-dialog okw-pool-confirm');
+    const title = node('h2'); title.id = 'okw-pool-confirm-title';
+    const name = node('p'); name.id = 'okw-pool-confirm-name';
+    const scope = node('p', 'okw-pool-note'); scope.id = 'okw-pool-confirm-scope';
+    const actions = node('div', 'okw-pool-actions');
+    const cancel = button('okw-pool-confirm-cancel'); attr(cancel, 'autofocus', '');
+    const accept = button('okw-pool-confirm-accept');
+    actions.append(cancel, accept);
+    root.append(title, name, scope, actions);
+    attr(root, 'aria-labelledby', title.id);
+    attr(root, 'aria-describedby', `${name.id} ${scope.id}`);
+    return { root, title, name, scope, cancel, accept };
+  };
+  const renderConfirmation = (ui, confirmation) => {
+    const words = copy();
+    text(ui.title, words[confirmation.last ? 'followTitle' : 'removeTitle']);
+    const { name, alias } = confirmation;
+    text(ui.name, words.removeName(name === alias ? name : `${name} · ${alias}`));
+    text(ui.scope, words[confirmation.last ? 'followScope' : 'removeScope']);
+    text(ui.cancel, words.cancel);
+    text(ui.accept, words[confirmation.last ? 'confirmFollow' : 'confirmRemove']);
+  };
   const build = () => {
     const root = node('dialog', 'okw-pool-dialog');
     const form = node('form', 'okw-pool-form');
@@ -106,113 +156,154 @@
     const close = button('okw-pool-close'); text(close, '×');
     heading.append(title, count); head.append(heading, close);
     const body = node('div', 'okw-pool-body');
-    const intro = node('p', 'okw-pool-note');
-    const single = node('p', 'okw-pool-note');
-    const effort = node('p', 'okw-pool-note');
     const content = node('div', 'okw-pool-content');
-    const cards = node('div', 'okw-pool-cards');
-    const empty = node('p', 'okw-pool-note');
+    const toolbar = node('div', 'okw-pool-toolbar');
+    const effort = node('p', 'okw-pool-note');
     const add = button('okw-pool-add');
+    toolbar.append(effort, add);
+    const intro = node('p', 'okw-pool-note okw-pool-intro');
+    const cards = node('section', 'okw-pool-cards'); attr(cards, 'aria-labelledby', title.id);
     const limitation = node('p', 'okw-pool-note okw-pool-limitation');
-    content.append(add, empty, cards, limitation);
+    content.append(toolbar, intro, cards, limitation);
     const chooser = node('section', 'okw-pool-chooser');
-    const back = button('okw-pool-back');
-    const searchLabel = node('label', 'okw-pool-search-label');
-    const picker = shared.buildPicker('okw-pool');
-    picker.search.id = 'okw-pool-search'; searchLabel.htmlFor = picker.search.id;
-    chooser.append(back, searchLabel, picker.picker);
-    body.append(intro, single, effort, content, chooser);
+    const chooseTitle = node('h3'); chooseTitle.id = 'okw-pool-choose-title';
+    attr(chooser, 'aria-labelledby', chooseTitle.id);
+    const chooseHint = node('p', 'okw-pool-note'); chooseHint.id = 'okw-pool-choose-hint';
+    const choiceIntro = node('div', 'okw-pool-choice-intro');
+    choiceIntro.append(chooseTitle, chooseHint);
+    const picker = shared.buildPicker('okw-pool'); picker.search.id = 'okw-pool-search';
+    attr(picker.list, 'aria-describedby', chooseHint.id);
+    chooser.append(choiceIntro, picker.picker);
+    body.append(content, chooser);
     const footer = node('footer', 'okw-pool-footer');
-    const status = node('p', 'okw-pool-status'); attr(status, 'role', 'status'); attr(status, 'aria-live', 'polite');
-    const actions = node('div', 'okw-pool-actions');
+    const status = node('p', 'okw-pool-status'); attr(status, 'role', 'status'); status.tabIndex = -1;
+    const normalActions = node('div', 'okw-pool-actions');
     const retry = button('okw-pool-retry');
     const cancel = button('okw-pool-cancel');
     const save = button('ui-button--primary okw-pool-save'); save.type = 'submit';
-    actions.append(retry, cancel, save); footer.append(status, actions);
+    normalActions.append(retry, cancel, save);
+    const chooserActions = node('div', 'okw-pool-actions okw-pool-chooser-actions');
+    const additions = node('p', 'okw-pool-note'); attr(additions, 'role', 'status');
+    const back = button('ui-button--primary okw-pool-back');
+    chooserActions.append(additions, back);
+    footer.append(status, normalActions, chooserActions);
+    const confirm = buildConfirmation();
     form.append(head, body, footer); root.append(form); attr(root, 'aria-labelledby', title.id);
-    return { root, form, title, count, close, body, intro, single, effort, content, cards, empty, add, limitation,
-      chooser, back, searchLabel, ...picker, noCandidates: empty, status, cancel, save, retry, cardNodes: new Map() };
+    return { root, form, title, count, close, intro, effort, content, cards, add, limitation, confirm,
+      chooser, back, chooseTitle, chooseHint, ...picker, normalActions, chooserActions, additions,
+      status, cancel, save, retry, cardNodes: new Map() };
   };
-  const buildCard = (alias, index, events) => {
-    const root = node('fieldset', 'okw-pool-card'); root.dataset.model = alias;
-    const legend = node('legend', 'okw-pool-model');
+  const buildCard = (alias, events) => {
+    const root = node('details', 'okw-pool-card'); root.dataset.model = alias;
+    attr(root, 'name', 'okw-pool-candidates');
+    const summary = node('summary', 'okw-pool-row');
+    const main = node('span', 'okw-pool-row-main');
+    const name = node('span', 'okw-pool-model');
+    const preview = node('span', 'okw-pool-preview');
+    const badge = node('span', 'okw-pool-badge');
+    main.append(name, preview); summary.append(main, badge);
+    const editor = node('fieldset', 'okw-pool-row-editor');
+    const rowHead = node('div', 'okw-pool-row-head');
     const identity = node('p', 'okw-pool-identity');
-    const defaultLabel = node('label', 'okw-pool-default');
-    const radio = node('input'); radio.type = 'radio'; radio.name = 'okw-pool-default'; radio.value = alias;
-    radio.id = `okw-pool-default-${index}`; defaultLabel.htmlFor = radio.id;
-    const defaultText = node('span'); defaultLabel.append(radio, defaultText);
-    const descriptionLabel = node('label', 'okw-pool-description-label');
-    const description = node('textarea', 'okw-pool-description');
-    description.id = `okw-pool-description-${index}`; description.rows = 1; descriptionLabel.htmlFor = description.id;
+    const setDefault = button('okw-pool-default');
+    rowHead.append(identity, setDefault);
+    const label = node('label', 'okw-pool-description-label');
+    const descriptionLabel = node('span');
+    const description = node('textarea', 'okw-pool-description'); description.rows = 1;
+    label.append(descriptionLabel, description);
     const templates = node('div', 'okw-pool-templates');
     const templateHint = node('span', 'okw-pool-note');
     const strong = button('okw-pool-template'); const fast = button('okw-pool-template');
     strong.dataset.template = 'strong'; fast.dataset.template = 'fast';
     templates.append(templateHint, strong, fast);
-    root.append(legend, identity, defaultLabel, descriptionLabel, description, templates);
-    radio.addEventListener('change', () => { if (radio.checked) events.default(alias); });
+    const remove = button('okw-pool-remove'); attr(remove, 'aria-haspopup', 'dialog');
+    editor.append(rowHead, label, templates, remove);
+    root.append(summary, editor);
+    root.addEventListener('toggle', () => { if (root.open) fitDescription(description); });
+    setDefault.addEventListener('click', () => { events.default(alias); summary.focus(); });
     description.addEventListener('input', () => {
       fitDescription(description);
+      text(preview, description.value.trim() || copy().noDescription);
       events.description(alias, description.value);
     });
     strong.addEventListener('click', () => events.template(alias, 'strongText'));
     fast.addEventListener('click', () => events.template(alias, 'fastText'));
-    return { root, legend, identity, radio, defaultText, descriptionLabel, description, templateHint, strong, fast };
+    remove.addEventListener('click', () => events.remove(alias, name.textContent));
+    return { root, summary, editor, name, preview, badge, identity, setDefault, descriptionLabel, description,
+      templateHint, strong, fast, remove };
   };
-  const renderCard = (ui, alias, state) => {
+  const renderCard = (ui, alias, state, model, fragment) => {
     const words = copy();
-    const model = state.data.models.find((item) => item.id === alias);
-    text(ui.legend, model?.label || alias);
+    const label = model?.label || alias;
+    text(ui.name, fragment ? `${fragment} · ${label}` : label);
     text(ui.identity, [model?.provider, alias].filter(Boolean).join(' · '));
-    text(ui.defaultText, words.default); ui.radio.checked = alias === state.draft.defaultModel;
+    const isDefault = alias === state.draft.defaultModel;
+    text(ui.badge, isDefault ? words.default : ''); ui.badge.hidden = !isDefault;
+    text(ui.setDefault, words.setDefault); ui.setDefault.hidden = isDefault;
     text(ui.descriptionLabel, words.description); attr(ui.description, 'placeholder', words.placeholder);
     const value = state.draft.entries.get(alias);
     if (ui.description.value !== value) ui.description.value = value;
-    fitDescription(ui.description);
+    text(ui.preview, value.trim() || words.noDescription);
+    if (ui.root.open) fitDescription(ui.description);
     text(ui.templateHint, words.templates); text(ui.strong, words.strong); text(ui.fast, words.fast);
-    ui.root.disabled = !!state.busy;
+    text(ui.remove, words.remove);
+    ui.editor.disabled = !!state.busy || state.reloadRemoval;
   };
   const renderCards = (state, events) => {
     const { ui } = state;
+    const models = new Map(state.data.models.map((model) => [model.id, model]));
+    const fragments = shared.modelFragments(state.data.models);
+    const removalEnabled = window.__okwSubagentPoolApi.canRemove();
+    for (const [alias, card] of ui.cardNodes) {
+      if (state.draft.entries.has(alias)) continue;
+      card.root.remove(); ui.cardNodes.delete(alias);
+    }
     for (const alias of state.draft.entries.keys()) {
       let card = ui.cardNodes.get(alias);
       if (!card) {
-        card = buildCard(alias, ui.cardNodes.size, events);
+        card = buildCard(alias, events);
         ui.cardNodes.set(alias, card); ui.cards.append(card.root);
       }
-      renderCard(card, alias, state);
+      renderCard(card, alias, state, models.get(alias), fragments.get(alias));
+      card.remove.hidden = !removalEnabled || !state.persisted.has(alias);
     }
   };
   const localize = (state) => {
     const words = copy(); const { ui } = state;
-    ['title', 'single', 'add', 'back', 'retry', 'cancel'].forEach((key) => text(ui[key], words[key]));
-    text(ui.noCandidates, words.empty);
-    text(ui.close, '×'); attr(ui.close, 'aria-label', words.close);
-    text(ui.limitation, words.deletion); text(ui.searchLabel, words.choose);
-    attr(ui.search, 'placeholder', words.search); attr(ui.clear, 'aria-label', shared.copy().clear);
-    attr(ui.list, 'aria-label', words.choose); attr(ui.chips, 'aria-label', shared.copy().providers);
-    text(ui.count, words.count(state.draft?.entries.size ?? 0));
+    ['title', 'add', 'back', 'retry', 'cancel', 'chooseHint'].forEach((key) => text(ui[key], words[key]));
+    if (state.confirmation) renderConfirmation(ui.confirm, state.confirmation);
+    attr(ui.close, 'aria-label', words.close);
+    text(ui.limitation, words.removeUnavailable); text(ui.chooseTitle, words.choose);
+    const count = state.draft?.entries.size ?? 0;
+    text(ui.count, words.count(count));
     const effort = state.data?.section?.defaultEffort;
     text(ui.effort, `${words.effort}: ${effort ? shared.effortLabel(effort) : words.auto}`);
     text(ui.save, words[state.busy === 'saving' ? 'saving' : 'save']);
-    text(ui.intro, state.draft?.entries.size === 0 ? words.inherited : words.intro);
+    const intro = count === 1 ? `${words.intro} ${words.single}` : words.intro;
+    text(ui.intro, count ? intro : words.inherited);
   };
-  const renderVisibility = ({ ui, draft, data, adding }) => {
+  const renderVisibility = ({ ui, draft, persisted, busy, adding }) => {
     ui.content.hidden = !draft || adding;
-    ui.chooser.hidden = !draft || !adding;
-    ui.noCandidates.hidden = !!draft?.entries.size;
-    ui.single.hidden = !draft || draft.entries.size > 1;
-    ui.effort.hidden = !data;
+    ui.chooser.hidden = !adding;
+    ui.normalActions.hidden = adding;
+    ui.chooserActions.hidden = !adding;
+    ui.count.hidden = !draft || adding;
+    ui.effort.hidden = !draft?.entries.size;
+    ui.cards.hidden = !draft?.entries.size;
+    ui.limitation.hidden = !persisted?.size || window.__okwSubagentPoolApi.canRemove();
+    ui.cards.inert = ['saving', 'removing'].includes(busy);
+    if (adding) text(ui.additions, copy().addedCount(draft.entries.size - persisted.size));
   };
   const renderButtons = (state) => {
-    const { ui, busy, draft, adding, error } = state;
-    ui.save.disabled = !!busy || !draft || adding || !window.__okwSubagentPoolApi.changed(draft);
-    ui.retry.hidden = !error || !!busy || error === 'configChanged';
-    for (const key of ['add', 'search', 'clear', 'back']) ui[key].disabled = !!busy;
-    ui.cancel.disabled = busy === 'saving'; ui.close.disabled = busy === 'saving';
+    const { ui, busy, draft, adding, error, reloadRemoval } = state;
+    const locked = !!busy || reloadRemoval;
+    ui.save.disabled = locked || !draft || adding || !window.__okwSubagentPoolApi.changed(draft);
+    ui.retry.hidden = !!busy || (!reloadRemoval && (!error || error === 'configChanged'));
+    for (const key of ['add', 'search', 'clear', 'back']) ui[key].disabled = locked;
+    ui.cancel.disabled = ['saving', 'removing'].includes(busy); ui.close.disabled = ui.cancel.disabled;
   };
   const statusText = (state) => {
-    const status = state.busy || state.error || (state.saved ? 'saved' : '');
+    const status = state.busy || state.error || state.notice || (state.saved ? 'saved' : '');
     if (!status) return '';
     return copy()[status] || shared.copy()[status] || shared.copy().requestFailed;
   };
@@ -220,7 +311,8 @@
     const { ui } = state;
     text(ui.status, statusText(state));
     ui.status.classList.toggle('is-error', !!state.error && !state.busy);
-    attr(ui.root, 'aria-busy', !!state.busy);
+    attr(ui.root, 'aria-busy', !!state.busy && state.busy !== 'removing');
+    text(ui.retry, copy()[state.reloadRemoval ? 'reloadPool' : 'retry']);
     renderVisibility(state); renderButtons(state);
   };
   window.__okwSubagentPoolView = {

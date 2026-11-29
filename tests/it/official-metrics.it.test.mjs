@@ -12,6 +12,8 @@ import { fixturePrelude, nativeTimingFixture } from '../../packages/launcher/tes
 import { IMAGE_PREVIEW_ASSET_PREFIX as imagePrefix } from '../../packages/launcher/src/officialImagePreview.mjs';
 import { SESSION_MEDIA_ASSET_PREFIX as mediaPrefix } from '../../packages/launcher/src/officialSessionMedia.mjs';
 import { sessionMediaFixture } from '../../packages/launcher/tests/testkit/officialSessionMedia.mjs';
+import { MOBILE_PROVIDERS_ASSET_PREFIX as providersPrefix } from '../../packages/launcher/src/officialMobileProviders.mjs';
+import { mobileProvidersFixture } from '../../packages/launcher/tests/testkit/officialMobileProviders.mjs';
 
 const createLauncher = async (options) => launch({ ...options, port: await availableHttpPort() });
 
@@ -134,6 +136,45 @@ describe('verified streaming activation', () => {
       await writeFile(join(directory, 'assets/main.js'), original + 'changed');
       expect((await fetch(other.url + streamingPrefix + '/assets/main.js')).status).toBe(500);
     } finally { await other.close(); }
+  });
+});
+
+describe('mobile provider settings delivery', () => {
+  it.each(['2.8.0', '2.8.1'])('serves the patched form and styles without changing the upstream %s files', async (version) => {
+    const directory = join(root, `mobile-providers-${version}`);
+    await mkdir(join(directory, 'assets'), { recursive: true });
+    await writeFile(join(directory, 'index.html'), html);
+    await writeFile(join(directory, 'assets/main.js'), mobileProvidersFixture);
+    const app = await createLauncher({ publicDir: directory, target: 'http://127.0.0.1:1', host: '127.0.0.1',
+      officialPresentation: true, officialWebVersion: version });
+    try {
+      const index = await (await fetch(app.url)).text();
+      expect(index).toContain(`src="${providersPrefix}/assets/main.js"`);
+      const path = '/__open-kimi-mobile/mobileProviderSettings.css';
+      expect(index).toContain(`rel="stylesheet" href="${path}"`);
+      expect(await (await fetch(app.url + path)).text()).toContain('.okw-mobile-providers .okw-provider-model-field');
+      const script = await fetch(app.url + providersPrefix + '/assets/main.js');
+      expect(script.headers.get('cache-control')).toContain('immutable');
+      const patched = await script.text();
+      expect(patched).toContain('okw-mobile-providers-entry');
+      expect(patched).toContain('okw-provider-model-label');
+      expect(await (await fetch(app.url + '/assets/main.js')).text()).toBe(mobileProvidersFixture);
+    } finally { await app.close(); }
+  });
+
+  it('does not publish a partial form when an upstream model field is missing', async () => {
+    const directory = join(root, 'mobile-providers-drift');
+    const changed = mobileProvidersFixture.replace('providers.modelContextPlaceholder', 'providers.unknown');
+    await mkdir(join(directory, 'assets'), { recursive: true });
+    await writeFile(join(directory, 'index.html'), html);
+    await writeFile(join(directory, 'assets/main.js'), changed);
+    const app = await createLauncher({ publicDir: directory, target: 'http://127.0.0.1:1', host: '127.0.0.1',
+      officialPresentation: true, officialWebVersion: '2.8.1' });
+    try {
+      expect(await (await fetch(app.url)).text()).toContain('src="/assets/main.js"');
+      expect((await fetch(app.url + providersPrefix + '/assets/main.js')).status).toBe(404);
+      expect(await (await fetch(app.url + '/assets/main.js')).text()).toBe(changed);
+    } finally { await app.close(); }
   });
 });
 

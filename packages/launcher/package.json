@@ -1,6 +1,6 @@
 {
   "name": "open-kimi-web",
-  "version": "2.8.0-r2",
+  "version": "2.8.0-r3",
   "description": "Mobile and LAN enhancements for the official Kimi Code web UI.",
   "license": "MIT",
   "type": "module",
@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "selfsigned": "^5.5.0",
+    "toml-eslint-parser": "0.12.0",
     "ws": "^8.18.0"
   }
 }

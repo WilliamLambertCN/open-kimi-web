@@ -445,7 +445,9 @@ describe('subagent pool proto safety and interface surface', () => {
   });
   it('locks the public surface and reuses the shared helpers by reference', () => {
     const ui = install();
-    expect(Object.keys(ui.api)).toEqual(['load', 'draftFor', 'changed', 'patchFor', 'save']);
+    expect(Object.keys(ui.api)).toEqual([
+      'load', 'draftFor', 'changed', 'patchFor', 'save', 'canRemove', 'removalIssue', 'remove',
+    ]);
     expect(ui.api.load).toBe(ui.subagent.load);
     expect(ui.subagent.supportedEffort).toBeTypeOf('function');
     expect(ui.window[Symbol.for('open-kimi-web.subagent-pool-api')]).toBe(true);

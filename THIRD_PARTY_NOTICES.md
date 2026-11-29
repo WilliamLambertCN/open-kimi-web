@@ -34,6 +34,7 @@ this source cleanup.
 ## Runtime dependencies (direct)
 
 - [ws](https://github.com/websockets/ws) — MIT (WebSocket proxy)
+- [toml-eslint-parser](https://github.com/ota-meshi/toml-eslint-parser) — MIT (locating an exact TOML candidate entry)
 - [selfsigned](https://github.com/jfromaniello/selfsigned) — MIT (local HTTPS certificates)
 
 Development dependencies retain their respective licenses; consult their

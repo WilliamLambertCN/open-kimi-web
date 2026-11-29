@@ -7,7 +7,7 @@
     "commit": "46d9085f37c1b145ccfc82a24387e26aa940e94f",
     "cliVersion": "2.8.0",
     "commitEvidence": "official release tag @moonshot-ai/kimi-code@2.8.0",
-    "status": "2.8.0 compatibility baseline retained for 2.8.0-r2",
+    "status": "2.8.0 compatibility baseline retained for 2.8.0-r3",
     "evidence": "UPSTREAM.md#kimi-code-280-adaptation"
   },
   "minimumServerVersion": "0.43.1",
@@ -26,6 +26,26 @@
     "2.6.1": "sha512-M7M3BwR8ZNc7Fsv+UI+B/hPjiJlX3a13FLV1/4PtQWb6ymHBZZ5wZs++/WFaRKUUb5CoiETvrA04Y506HXiVXQ==",
     "2.7.2": "sha512-Eq7512ssQH632Tg7C1LIK10CykToqF2lpBdkFjJ1IjSV86fMjEHpwxuKoo6fjh5XpCbwtKwijB0hTTbyDRLM9w==",
     "2.8.0": "sha512-SzQariZ0gSJyzhlMy3JZKlC1rN+6ZdQ2x9X+NUQReGCLxHZ3v+4P2GXTAYE46jB4KJ93ktJRU+L/vtNhoREsdA=="
+  },
+  "mobileProviderManagement": {
+    "introducedIn": "2.8.0-r3",
+    "exactBundleVersions": ["2.8.0", "2.8.1"],
+    "requiresUniqueBundleStructureMatch": true,
+    "mobileSizeBrowserTestedVersions": ["2.8.0", "2.8.1"],
+    "physicalPhoneVerified": false,
+    "evidence": "UPSTREAM.md#mobile-providers-and-candidate-multiselect-280-r3"
+  },
+  "subagentPoolMultiSelect": {
+    "introducedIn": "2.8.0-r3",
+    "mobileSizeBrowserTestedVersions": ["2.8.1"],
+    "physicalPhoneVerified": false,
+    "evidence": "UPSTREAM.md#mobile-providers-and-candidate-multiselect-280-r3"
+  },
+  "subagentPoolRemoval": {
+    "introducedIn": "2.8.0-r3",
+    "managedBackendVersions": ["2.8.0", "2.8.1"],
+    "physicalPhoneVerified": false,
+    "evidence": "UPSTREAM.md#mobile-providers-and-candidate-multiselect-280-r3"
   },
   "workspaceMp4Preview": {
     "introducedIn": "2.8.0-r2",
