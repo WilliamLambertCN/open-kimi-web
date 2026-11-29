@@ -136,10 +136,10 @@ macOS／arm64、Windows 真注册表／新终端及实体手机未全面验收�
 ### 手动 npm 安装（已有 Node ≥ 22／npm）
 
 此路线只装 launcher，需自行准备可运行的官方 Kimi；官方 npm `2.8.0` 需 Node ≥ 22.19.0，Windows 仍需 Git Bash。
-不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.8.0-r2` 下载地址：
+不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.8.0-r3` 下载地址：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r2/open-kimi-web-2.8.0-r2.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r3/open-kimi-web-2.8.0-r3.tgz
 open-kimi-web integrate install
 ```
 
