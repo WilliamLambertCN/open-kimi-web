@@ -12,67 +12,79 @@
     const detach = (state) => {
       state.closed = true; state.controller?.abort();
       if (state.resize) window.removeEventListener('resize', state.resize);
+      state.ui.confirm.root.remove();
       state.ui.root.remove();
       if (current === state) current = null;
     };
+    const writing = (state) => ['saving', 'removing'].includes(state.busy);
     const close = (state, restore = true) => {
-      if (state.busy === 'saving') return;
+      if (writing(state)) return;
+      state.confirmation = null;
+      if (state.ui.confirm.root.open) state.ui.confirm.root.close();
       if (state.ui.root.hasAttribute('open')) state.ui.root.close();
       detach(state);
       if (restore && state.trigger.isConnected) state.trigger.focus({ preventScroll: true });
     };
+    const clearStatus = (state) => { state.error = ''; state.notice = ''; state.saved = false; };
     const eventsFor = (state) => ({
+      remove: (alias, name) => askRemoval(state, alias, name),
       default: (alias) => {
         if (state.busy) return;
-        state.draft.defaultModel = alias; state.error = ''; state.saved = false; render(state);
+        state.previousDefault = state.draft.defaultModel;
+        state.draft.defaultModel = alias; clearStatus(state); render(state);
       },
       description: (alias, value) => {
         if (state.busy) return;
-        state.draft.entries.set(alias, value); state.error = ''; state.saved = false; view.renderState(state);
+        state.draft.entries.set(alias, value); clearStatus(state); view.renderState(state);
       },
       template: (alias, key) => {
         if (state.busy) return;
-        state.draft.entries.set(alias, view.copy()[key]); state.error = ''; state.saved = false; render(state);
-        state.ui.cardNodes.get(alias).description.focus({ preventScroll: true });
+        state.draft.entries.set(alias, view.copy()[key]); clearStatus(state); render(state);
+        state.ui.cardNodes.get(alias).description.focus();
       },
     });
     const renderPicker = (state) => {
-      if (!state.adding || !state.data) return;
-      state.pickerState.data = { models: state.data.models.filter((model) => !state.draft.entries.has(model.id)) };
-      state.pickerState.busy = state.busy;
-      picker.renderPicker(state.pickerState, (alias) => add(state, alias), (provider) => {
-        state.pickerState.provider = provider; state.pickerState.selected = 0; renderPicker(state);
-      }, (alias) => {
-        state.pickerState.selected = state.pickerState.visible.findIndex((model) => model.id === alias);
-        picker.renderActivity(state.pickerState);
-      });
-      if (!state.pickerState.data.models.length) picker.text(state.ui.empty, view.copy().noModels);
+      if (!state.adding) return;
+      const included = new Map([...state.draft.entries.keys()].map((model) =>
+        [model, state.persisted.has(model) ? 'inPool' : 'added']));
+      const { models } = state.data;
+      state.chooser.render({ models, included, busy: state.busy, label: view.copy().choose,
+        empty: models.length ? '' : view.copy().noModels });
     };
     const render = (state) => {
       view.localize(state);
-      if (state.draft) view.renderCards(state, eventsFor(state));
+      if (state.draft && !state.adding) view.renderCards(state, eventsFor(state));
       view.renderState(state); renderPicker(state);
+    };
+    const setData = (state, data) => {
+      state.data = data;
+      state.draft = api.draftFor(data);
+      state.persisted = new Set(state.draft.entries.keys());
+      state.persistedDefault = state.draft.defaultModel;
+      state.previousDefault = '';
+      state.busy = false;
+      state.reloadRemoval = false;
     };
     const load = async (state) => {
       state.controller?.abort(); state.controller = new AbortController();
-      state.busy = 'loading'; state.error = ''; render(state);
+      state.busy = 'loading'; clearStatus(state); render(state);
       try {
         const data = await api.load(state.controller.signal);
         if (state.closed) return;
-        state.data = data; state.draft = api.draftFor(data); state.busy = false;
+        setData(state, data);
         render(state);
       } catch (error) {
         if (!state.closed) { state.busy = false; state.error = error.message; render(state); }
       }
     };
     const save = async (state) => {
-      if (state.busy || !state.draft || state.ui.save.disabled) return;
-      state.busy = 'saving'; state.error = ''; state.saved = false;
+      if (state.busy || state.confirmation || !state.draft || state.ui.save.disabled) return;
+      state.busy = 'saving'; clearStatus(state);
       state.controller = new AbortController(); render(state);
       try {
         const data = await api.save(state.draft, state.controller.signal);
         if (state.closed) return;
-        state.data = data; state.draft = api.draftFor(data); state.busy = false; state.saved = true;
+        setData(state, data); state.saved = true;
         render(state);
       } catch (error) {
         if (!state.closed) { state.busy = false; state.error = error.message; render(state); }
@@ -80,40 +92,84 @@
         if (!state.mount.root.isConnected || !state.trigger.isConnected) close(state, false);
       }
     };
-    const togglePicker = (state, adding) => {
-      if (state.busy || !state.draft) return;
-      state.adding = adding;
-      state.pickerState.search = ''; state.pickerState.provider = null; state.pickerState.selected = 0;
-      state.ui.search.value = ''; render(state);
-      if (adding && !window.matchMedia('(hover: none)').matches) state.ui.search.focus();
-      if (!adding) state.ui.add.focus({ preventScroll: true });
-    };
-    const add = (state, alias) => {
-      if (state.busy || !alias || state.draft.entries.has(alias)) return;
-      state.draft.entries.set(alias, '');
-      if (!state.draft.defaultModel) state.draft.defaultModel = alias;
-      state.error = ''; state.saved = false; togglePicker(state, false);
-      const field = state.ui.cardNodes.get(alias)?.description;
-      field?.focus({ preventScroll: true }); field?.scrollIntoView?.({ block: 'nearest' });
-    };
-    const move = (state, key) => {
-      const choice = state.pickerState;
-      const delta = key === 'ArrowDown' ? 1 : -1;
-      choice.selected = Math.max(0, Math.min(choice.selected + delta, choice.visible.length - 1));
-      picker.renderActivity(choice);
-      const selected = state.ui.rows.get(choice.visible[choice.selected]?.id);
-      selected?.scrollIntoView?.({ block: 'nearest' });
-    };
-    const navigate = (state, event) => {
-      if (!state.adding || state.busy || event.isComposing || event.keyCode === 229) return;
-      if (![state.ui.search, state.ui.list].includes(event.target)) return;
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        const model = state.pickerState.visible[state.pickerState.selected];
-        if (model) add(state, model.id);
-      } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
-        event.preventDefault(); move(state, event.key);
+    const focusStatus = (state) => state.ui.status.focus({ preventScroll: true });
+    const askRemoval = (state, alias, name) => {
+      if (state.busy || state.adding || state.confirmation || state.reloadRemoval) return;
+      clearStatus(state);
+      const issue = api.removalIssue(state.draft, alias);
+      if (issue) {
+        state.notice = issue; view.renderState(state); focusStatus(state); return;
       }
+      const { root } = state.ui.confirm;
+      state.confirmation = { alias, name, last: state.persisted.size === 1 };
+      view.localize(state); view.renderState(state); document.body.append(root);
+      try {
+        root.showModal();
+      } catch {
+        root.remove(); state.confirmation = null;
+        state.notice = 'removeOpenFailed'; view.renderState(state); focusStatus(state);
+      }
+    };
+    const removalError = (error) => {
+      if (error === 'configChanged') return 'removeChanged';
+      if (['configLayout', 'authPending', 'authExpired', 'removeUnavailable'].includes(error)) return error;
+      return 'removeUnconfirmed';
+    };
+    const runRemoval = async (state) => {
+      if (state.busy || !state.confirmation || !state.ui.confirm.root.open) return;
+      const { alias, last } = state.confirmation;
+      state.confirmation = null; state.busy = 'removing';
+      state.ui.confirm.root.close();
+      state.controller = new AbortController(); render(state); focusStatus(state);
+      try {
+        const data = await api.remove(state.draft, alias, state.controller.signal);
+        if (state.closed) return;
+        setData(state, data);
+        state.notice = last ? 'followed' : 'removed';
+        render(state);
+      } catch (error) {
+        if (state.closed) return;
+        state.busy = false; state.error = removalError(error.message); state.reloadRemoval = true;
+        render(state);
+      } finally {
+        if (!state.mount.root.isConnected || !state.trigger.isConnected) close(state, false);
+      }
+    };
+    const connectConfirmation = (state) => {
+      const { root, cancel, accept } = state.ui.confirm;
+      const canceled = () => {
+        if (!state.confirmation) return;
+        state.confirmation = null; state.notice = 'removeCanceled'; view.renderState(state);
+      };
+      cancel.addEventListener('click', () => { canceled(); root.close(); });
+      accept.addEventListener('click', () => runRemoval(state));
+      root.addEventListener('cancel', canceled);
+      root.addEventListener('close', () => {
+        if (root.open) return;
+        root.remove(); canceled();
+      });
+    };
+    const togglePicker = (state, adding) => {
+      if (state.busy || state.confirmation || !state.draft) return;
+      state.adding = adding;
+      if (adding) state.chooser.reset();
+      render(state);
+      const focus = adding ? (window.matchMedia('(hover: none)').matches ? state.ui.back : state.ui.search) : state.ui.add;
+      focus.focus();
+    };
+    const toggleCandidate = (state, alias) => {
+      const { draft } = state;
+      if (draft.entries.has(alias)) {
+        draft.entries.delete(alias);
+        if (state.previousDefault === alias) state.previousDefault = '';
+        if (draft.defaultModel === alias) {
+          draft.defaultModel = state.previousDefault || state.persistedDefault || draft.entries.keys().next().value || '';
+        }
+      } else {
+        draft.entries.set(alias, '');
+        if (!draft.defaultModel) draft.defaultModel = alias;
+      }
+      clearStatus(state); render(state);
     };
     const connect = (state) => {
       const { ui } = state;
@@ -121,26 +177,22 @@
       [ui.close, ui.cancel].forEach((node) => node.addEventListener('click', () => close(state)));
       ui.root.addEventListener('cancel', (event) => { event.preventDefault(); close(state); });
       ui.root.addEventListener('close', () => detach(state));
-      ui.retry.addEventListener('click', () => state.draft ? save(state) : load(state));
+      ui.retry.addEventListener('click', () => state.draft && !state.reloadRemoval ? save(state) : load(state));
+      connectConfirmation(state);
       ui.add.addEventListener('click', () => togglePicker(state, true));
       ui.back.addEventListener('click', () => togglePicker(state, false));
-      ui.search.addEventListener('input', () => {
-        state.pickerState.search = ui.search.value; state.pickerState.selected = 0; renderPicker(state);
+      state.chooser = picker.createChooser(ui, (alias) => toggleCandidate(state, alias), { multiple: true });
+      ui.root.addEventListener('keydown', (event) => {
+        if (state.adding && !state.chooser.composing(event)) state.chooser.keydown(event);
+        event.stopPropagation();
       });
-      ui.clear.addEventListener('click', () => {
-        ui.search.value = ''; state.pickerState.search = ''; state.pickerState.selected = 0;
-        renderPicker(state); ui.search.focus();
-      });
-      ui.root.addEventListener('keydown', (event) => { navigate(state, event); event.stopPropagation(); });
       state.resize = () => view.resizeDescriptions(ui);
       window.addEventListener('resize', state.resize);
     };
     const open = (mount) => {
       if (current) return;
       const state = { ui: view.build(), trigger: mount.ui.trigger, mount, busy: false, error: '',
-        data: null, draft: null, adding: false, saved: false, closed: false };
-      state.pickerState = { ui: state.ui, allowFollow: false, choice: { model: '' }, search: '',
-        provider: null, selected: 0, visible: [], busy: false, data: { models: [] } };
+        data: null, draft: null, adding: false, saved: false, closed: false, reloadRemoval: false, confirmation: null };
       current = state; connect(state); document.body.append(state.ui.root); render(state);
       mount.ui.error.hidden = true;
       try {
@@ -224,7 +276,7 @@
     window.__okwLocale?.observe(refresh);
     window.matchMedia('(max-width: 640px)').addEventListener('change', refresh);
     window.addEventListener('keydown', (event) => {
-      if (!current || event.key !== 'Escape' || event.isComposing) return;
+      if (!current || event.key !== 'Escape' || current.chooser.composing(event) || current.ui.confirm.root.open) return;
       event.preventDefault(); event.stopImmediatePropagation();
       if (current.adding) togglePicker(current, false); else close(current);
     }, true);

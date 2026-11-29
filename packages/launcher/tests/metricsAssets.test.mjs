@@ -9,6 +9,7 @@ import { THINKING_ASSET_PREFIX as thinkingPrefix, THINKING_PREVIEW_ASSET_PREFIX 
   from '../src/officialModelThinking.mjs';
 import { IMAGE_PREVIEW_ASSET_PREFIX as imagePrefix } from '../src/officialImagePreview.mjs';
 import { SESSION_MEDIA_ASSET_PREFIX as mediaPrefix } from '../src/officialSessionMedia.mjs';
+import { MOBILE_SESSION_IDS_PREFIX as mobileIdsPrefix } from '../src/officialMobileSessionIds.mjs';
 import { composerThinkingFixture, modelThinkingFixture } from './testkit/officialModelThinking.mjs';
 import { sessionMediaFixture } from './testkit/officialSessionMedia.mjs';
 import { nativeTimingFixture as source } from './testkit/officialRequestMetrics.mjs';
@@ -106,6 +107,21 @@ describe('verified official metrics assets', () => {
     expect(combined).toMatchObject({ state: 'active', prefix: streamingPrefix, streamingState: 'active' });
     expect(combined.patched).toContain('__okwTimingSlots');
     expect(combined.patched).toContain('"smooth-streaming":!1');
+  });
+});
+
+describe('independent mobile bundle patches', () => {
+  it('retains session row IDs and their cache namespace when the provider form is not recognized', async () => {
+    const rows = ['srow', 'srow srow-flat'].map((kind) =>
+      `el("div",{key:item.id,class:cls(["${kind}",{cur:item.id===selected}])})`);
+    const bundle = `const switcher={__name:"MobileSwitcherSheet",render:()=>[${rows}]};` +
+      'const settings={__name:"MobileSettingsSheet"};';
+    await writeFile(join(publicDir, 'assets/main.js'), bundle);
+    const result = await prepareMetricsAssets(publicDir, true, '2.8.1');
+    expect(result.prefix).toBe(mobileIdsPrefix);
+    expect(result.patched.match(/"data-okw-session-id":item\.id/g)).toHaveLength(2);
+    expect(result.patched).not.toContain('okw-mobile-providers-entry');
+    expect(metricsHtml(html, result)).toContain(`${mobileIdsPrefix}/assets/main.js`);
   });
 });
 

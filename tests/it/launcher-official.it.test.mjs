@@ -299,7 +299,7 @@ const PRESENTATION_ASSETS = [
   'mobileConversationTocNavigate.js', 'mobileConversationTocView.js',
   'mobileConversationToc.js', 'mobileConversationToc.css',
   'archivedSessionDelete.css', 'archivedSessionDelete.js', 'providerSorting.js', 'providerModelState.js',
-  'providerSave.js', 'providerEnhancements.js',
+  'providerSave.js', 'providerEnhancements.js', 'mobileProviderSettings.css',
   'workspacePins.css', 'workspacePins.js', 'usage.css', 'usageApi.js', 'usageView.js', 'usageTrend.js', 'usageControllers.js',
   'usage.js', 'usageBundle.js', 'themes.css', 'themes.js', 'backgrounds/aurora.png', 'backgrounds/twilight.png',
   'backgrounds/ember.png', 'backgrounds/mineral.png', 'backgrounds/nocturne.png',
@@ -379,8 +379,8 @@ describe('official mode end-to-end', () => {
       expect(indexText).toContain('/__open-kimi-mobile/presentation.js');
       expect(indexText).toContain('/__open-kimi-mobile/archivedSessionDelete.css');
       expect(indexText).toContain('/__open-kimi-mobile/archivedSessionDelete.js');
-      expect(indexText).toContain('/__open-kimi-mobile/providerSorting.js');
-      expect(indexText).toContain('/__open-kimi-mobile/providerEnhancements.js');
+      for (const name of ['providerSorting.js', 'providerEnhancements.js', 'mobileProviderSettings.css'])
+        expect(indexText).toContain(`/__open-kimi-mobile/${name}`);
       expect(indexText).toContain('/__open-kimi-mobile/themes.css');
       expect(indexText).toContain('/__open-kimi-mobile/themes.js');
       expect(indexText).toContain('/__open-kimi-mobile/workspacePins.css');

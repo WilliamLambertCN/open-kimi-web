@@ -1,0 +1,80 @@
+.okw-provider-model-field {
+  display: contents;
+}
+
+.okw-provider-model-label {
+  display: none;
+}
+
+.okw-mobile-providers .pmt-grid {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline-start: 0;
+}
+
+.okw-mobile-providers .pmt-head {
+  display: none;
+}
+
+.okw-mobile-providers .okw-provider-model-field {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.okw-mobile-providers .okw-provider-model-label {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.okw-mobile-providers .pmt-grid .ui-input {
+  min-inline-size: 0;
+  inline-size: 100%;
+  font-size: max(1rem, var(--text-sm));
+}
+
+.okw-mobile-providers .pmt-grid > .ui-icon-button {
+  justify-self: end;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.okw-mobile-providers .pmt-grid.okw-sortable-model {
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+
+.okw-mobile-providers .okw-sortable-model > :is(.okw-provider-model-field, .ui-icon-button) {
+  grid-column: 2;
+}
+
+.okw-mobile-providers .okw-sortable-model > .okw-model-options {
+  grid-column: 1 / -1;
+}
+
+.okw-mobile-providers .ap-top {
+  position: static;
+  margin-block-start: 0;
+}
+
+.okw-mobile-providers :is(.pf-foot, .ap-foot) {
+  flex-wrap: wrap;
+  background: var(--color-surface-raised);
+}
+
+body:has(.sheet-panel .okw-mobile-providers) .app-toasts[data-position='bottom-right'] {
+  inset-block: calc(env(safe-area-inset-top) + var(--space-2)) auto;
+}
+
+.okw-mobile-providers .pf-confirm-msg {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+}
+
+.okw-mobile-providers .pf-brand-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.okw-mobile-providers :is(.pf-foot, .ap-foot, .pp-head, .pmt) .ui-button {
+  min-block-size: 44px;
+}

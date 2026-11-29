@@ -140,15 +140,16 @@ describe('subagent pool locale and retry edges', () => {
     const chip = ui.chips().find((node) => node.textContent === 'Provider-B');
     chip.click();
     await ui.settled();
-    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/under_score']);
+    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/always', 'fixture/under_score']);
     ui.searchInput().focus();
     const calls = requestLog(ui).length;
     await switchLocale(ui, 'zh');
     expect(ui.searchInput().value).toBe('fixture');
     expect(chip.getAttribute('aria-pressed')).toBe('true');
-    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/under_score']);
+    expect(ui.pickerRows().map((row) => row.dataset.model)).toEqual(['fixture/always', 'fixture/under_score']);
     expect(ui.doc.activeElement).toBe(ui.searchInput());
     expect(requestLog(ui)).toHaveLength(calls);
+    ui.click('back');
     expect(ui.description('fixture/always').value).toBe('draft note');
   });
   it('keeps the draft after a failed read-back and retries with a read-only confirmation POST-free', async () => {

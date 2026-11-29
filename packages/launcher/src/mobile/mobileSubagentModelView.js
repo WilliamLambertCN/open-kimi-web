@@ -12,6 +12,7 @@
     follow: '跟随主模型', unknown: '点按查看', effort: '思考档位', all: '全部',
     search: '搜索模型或供应商…', clear: '清除搜索', providers: '供应商筛选', noMatch: '没有匹配的模型',
     details: '模型详情', provider: '供应商', alias: '别名', modelId: '模型 ID', unknownProvider: '未提供供应商',
+    inPool: '已在池中', added: '待保存', undoAdd: '再次选择可撤销',
     auto: '自动', autoHint: '自动按全局思考设置／模型默认解析。',
     effortNames: { on: '开启', off: '关闭', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高' },
     save: '保存', cancel: '取消', retry: '重试', loading: '正在加载…', saving: '正在保存…',
@@ -31,6 +32,7 @@
     follow: 'Follow main model', unknown: 'Tap to view', effort: 'Thinking effort', all: 'All',
     search: 'Search models or providers…', clear: 'Clear search', providers: 'Filter by provider', noMatch: 'No matching models',
     details: 'Model details', provider: 'Provider', alias: 'Alias', modelId: 'Model ID', unknownProvider: 'Provider unavailable',
+    inPool: 'In pool', added: 'Pending', undoAdd: 'Select again to undo',
     auto: 'Auto', autoHint: 'Auto uses global thinking settings / model default.',
     effortNames: { on: 'On', off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High',
       xhigh: 'Xhigh', max: 'Max' },
@@ -100,7 +102,11 @@
     list.id = `${prefix}-list`;
     list.tabIndex = 0;
     attr(list, 'role', 'listbox');
+    attr(search, 'role', 'combobox');
     attr(search, 'aria-controls', list.id);
+    attr(search, 'aria-autocomplete', 'list');
+    attr(search, 'aria-expanded', false);
+    attr(chips, 'role', 'group');
     const empty = element('div', 'empty');
     picker.append(searchWrap, chips, list, empty);
     return { picker, search, clear, chips, list, empty, rows: new Map(), tabs: new Map() };
@@ -196,15 +202,17 @@
     }
     return new Map([...groups.values()].filter((group) => group.length > 1).flatMap(groupFragments));
   };
+  const fallbackModel = (id) => ({ id, label: id, provider: '' });
   const entriesFor = (state) => {
     const query = state.search.trim().toLowerCase();
-    const models = [...state.data.models];
-    if (state.choice.model && !models.some((model) => model.id === state.choice.model)) {
-      models.push({ id: state.choice.model, label: state.choice.model, provider: '' });
+    const models = new Map(state.models.map((model) => [model.id, model]));
+    const selected = state.multiple ? state.included.keys() : [state.current];
+    for (const id of selected) {
+      if (id && !models.has(id)) models.set(id, fallbackModel(id));
     }
-    const filtered = models.filter((model) => (state.provider === null || state.provider === model.provider) &&
-      [model.label, model.provider, model.id].some((value) => value.toLowerCase().includes(query)));
-    return state.allowFollow !== false && state.provider === null && !query
+    const filtered = [...models.values()].filter((model) => (state.provider === null || state.provider === model.provider) &&
+      [model.label, model.provider, model.id, model.modelId ?? ''].some((value) => value.toLowerCase().includes(query)));
+    return !state.multiple && state.provider === null && !query
       ? [{ id: '', label: copy().follow, provider: '' }, ...filtered] : filtered;
   };
   const syncChildren = (parent, nodes) => {
@@ -213,7 +221,7 @@
   };
   const renderChips = (state, onProvider) => {
     const { ui } = state;
-    const providers = [...new Set(state.data.models.map((model) => model.provider))];
+    const providers = [...new Set(state.models.map((model) => model.provider))];
     if (state.provider !== null && !providers.includes(state.provider)) state.provider = null;
     const nodes = [null, ...providers].map((provider) => {
       let chip = ui.tabs.get(provider);
@@ -222,7 +230,8 @@
         chip.addEventListener('click', () => onProvider(provider));
         ui.tabs.set(provider, chip);
       }
-      text(chip, provider === null ? copy().all : provider || copy().unknownProvider);
+      const label = provider === null ? copy().all : provider || copy().unknownProvider;
+      text(chip, label); attr(chip, 'title', label);
       chip.classList.toggle('is-active', state.provider === provider);
       attr(chip, 'aria-pressed', state.provider === provider);
       chip.disabled = !!state.busy;
@@ -236,17 +245,20 @@
     row = element('div', 'model-row');
     row.id = `${ui.list.id}-option-${ui.rows.size}`;
     row.dataset.model = model.id;
-    row.tabIndex = -1;
     attr(row, 'role', 'option');
     const main = element('span', 'model-main');
     main.append(element('span', 'model-name'), element('span', 'model-meta'));
     const side = element('span', 'model-side');
     const check = element('span', 'model-check');
-    attr(check, 'aria-hidden', true);
+    attr(side, 'aria-hidden', true);
     text(check, '✓');
-    side.append(check);
+    side.append(element('span', 'model-membership'), check);
     row.append(main, side);
-    row.addEventListener('click', () => onSelect(model.id));
+    row.addEventListener('click', () => {
+      ui.list.focus({ preventScroll: true });
+      onHover(model.id);
+      onSelect(model.id);
+    });
     row.addEventListener('mouseenter', () => onHover(model.id));
     ui.rows.set(model.id, row);
     return row;
@@ -254,39 +266,121 @@
   const renderActivity = (state) => {
     const { ui } = state;
     state.visible.forEach((model, index) => {
-      const row = ui.rows.get(model.id);
-      row.classList.toggle('is-current', model.id === state.choice.model);
-      row.classList.toggle('is-selected', index === state.selected);
-      attr(row, 'aria-selected', model.id === state.choice.model);
-      attr(row, 'aria-disabled', !!state.busy);
-      row.querySelector('.model-check').hidden = model.id !== state.choice.model;
+      ui.rows.get(model.id).classList.toggle('is-selected', index === state.selected);
     });
     const selected = ui.rows.get(state.visible[state.selected]?.id);
-    attr(ui.list, 'aria-activedescendant', selected?.id || '');
-    attr(ui.search, 'aria-activedescendant', selected?.id || '');
+    for (const target of [ui.list, ui.search]) {
+      if (selected) attr(target, 'aria-activedescendant', selected.id);
+      else target.removeAttribute('aria-activedescendant');
+    }
   };
-  const renderPicker = (state, onSelect, onProvider, onHover) => {
+  const renderRow = (state, row, model, fragment) => {
+    const words = copy();
+    const identity = model.id ? identityFor(model) : words.followHint;
+    const meta = fragment ? `${fragment} · ${model.provider || words.unknownProvider}` : identity;
+    const membership = state.included?.get(model.id);
+    const checked = state.multiple ? Boolean(membership) : model.id === state.current;
+    const status = { inPool: words.inPool, added: `${words.added}. ${words.undoAdd}` }[membership];
+    text(row.querySelector('.model-name'), model.label);
+    text(row.querySelector('.model-meta'), meta);
+    text(row.querySelector('.model-membership'), words[membership] ?? '');
+    row.querySelector('.model-check').hidden = !checked;
+    row.classList.toggle('is-current', checked);
+    attr(row, 'aria-selected', checked);
+    attr(row, 'aria-disabled', !!state.busy || membership === 'inPool');
+    attr(row, 'title', [model.label, identity, model.modelId || model.id, status].filter(Boolean).join('\n'));
+    attr(row, 'aria-label', [model.label, identity, status].filter(Boolean).join(' · '));
+  };
+  const renderPicker = (state, events) => {
     const { ui } = state;
-    renderChips(state, onProvider);
+    const words = copy();
+    attr(ui.search, 'placeholder', words.search);
+    attr(ui.search, 'aria-label', words.search);
+    attr(ui.clear, 'aria-label', words.clear);
+    attr(ui.chips, 'aria-label', words.providers);
+    attr(ui.list, 'aria-label', state.label);
+    renderChips(state, events.provider);
     state.visible = entriesFor(state);
     state.selected = Math.min(state.selected, Math.max(0, state.visible.length - 1));
-    const fragments = collisionFragments(state.data.models);
+    const fragments = collisionFragments(state.models);
     const nodes = state.visible.map((model) => {
-      const row = rowFor(ui, model, onSelect, onHover);
-      const identity = model.id ? identityFor(model) : copy().followHint;
-      const fragment = fragments.get(model.id);
-      const meta = fragment ? `${fragment} · ${model.provider || copy().unknownProvider}` : identity;
-      text(row.querySelector('.model-name'), model.label);
-      text(row.querySelector('.model-meta'), meta);
-      attr(row, 'title', `${model.label}\n${identity}\n${model.modelId || model.id}`);
-      attr(row, 'aria-label', `${model.label} · ${identity}`);
+      const row = rowFor(ui, model, events.select, events.hover);
+      renderRow(state, row, model, fragments.get(model.id));
       return row;
     });
     syncChildren(ui.list, nodes);
+    ui.list.hidden = !nodes.length;
+    attr(ui.search, 'aria-expanded', Boolean(nodes.length));
     ui.empty.hidden = nodes.length !== 0;
-    text(ui.empty, copy().noMatch);
+    text(ui.empty, state.empty || words.noMatch);
     ui.clear.classList.toggle('is-on', state.search.length > 0);
     renderActivity(state);
+  };
+  const reveal = (node) => node?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  const horizontal = (event, node, select = false) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!node || !keys.includes(event.key)) return false;
+    const nodes = [...node.parentElement.children].filter((item) => !item.disabled);
+    const step = node.matches(':dir(rtl)') ? -1 : 1;
+    const positions = [nodes.indexOf(node) - step, nodes.indexOf(node) + step, 0, nodes.length - 1];
+    const next = nodes[positions[keys.indexOf(event.key)]];
+    if (!next) return false;
+    event.preventDefault();
+    next.focus();
+    if (select) next.click();
+    reveal(next);
+    return true;
+  };
+  const navigateRows = (state, event, select) => {
+    if (event.key === 'Enter' || (event.key === ' ' && event.target === state.ui.list)) {
+      event.preventDefault();
+      if (!event.repeat) select(state.visible[state.selected]?.id);
+      return;
+    }
+    const delta = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!delta || !state.visible[state.selected + delta]) return;
+    event.preventDefault();
+    state.selected += delta;
+    renderActivity(state);
+    reveal(state.ui.rows.get(state.visible[state.selected].id));
+  };
+  const navigate = (state, event, select, editor) => {
+    const { ui } = state;
+    if (state.busy || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (ui.chips.contains(event.target)) horizontal(event, event.target);
+    if ([ui.search, ui.list, editor].includes(event.target)) navigateRows(state, event, select);
+  };
+  const createChooser = (ui, onSelect, { multiple = false, editor } = {}) => {
+    const state = { ui, multiple, models: [], visible: [], busy: true,
+      search: '', provider: null, selected: 0, composing: false };
+    if (multiple) attr(ui.list, 'aria-multiselectable', true);
+    const select = (id) => {
+      if (id !== undefined && !state.busy && state.included?.get(id) !== 'inPool') onSelect(id);
+    };
+    const events = {
+      select,
+      provider: (provider) => { state.provider = provider; state.selected = 0; render(); },
+      hover: (id) => {
+        if (state.busy) return;
+        state.selected = state.visible.findIndex((model) => model.id === id);
+        renderActivity(state);
+      },
+    };
+    const render = () => renderPicker(state, events);
+    const search = () => { state.search = ui.search.value; state.selected = 0; render(); };
+    ui.search.addEventListener('input', search);
+    ui.clear.addEventListener('click', () => { ui.search.value = ''; search(); ui.search.focus(); });
+    ui.search.addEventListener('compositionstart', () => { state.composing = true; });
+    ui.search.addEventListener('compositionend', () => { state.composing = false; });
+    return {
+      reset: () => {
+        Object.assign(state, { search: '', provider: null, selected: 0, composing: false });
+        ui.search.value = ''; ui.chips.scrollLeft = 0; ui.list.scrollTop = 0;
+      },
+      render: (options) => { Object.assign(state, options); render(); },
+      composing: (event) => event.isComposing || event.keyCode === 229 || state.composing,
+      keydown: (event) => navigate(state, event, select, editor),
+    };
   };
   const renderEfforts = (state, entries, onEffort) => {
     const { ui } = state;
@@ -329,11 +423,6 @@
     }
     attr(ui.editor, 'aria-label', words.title);
     attr(ui.grab, 'aria-label', words.cancel);
-    attr(ui.list, 'aria-label', words.title);
-    attr(ui.search, 'placeholder', words.search);
-    attr(ui.search, 'aria-label', words.search);
-    attr(ui.clear, 'aria-label', words.clear);
-    attr(ui.chips, 'aria-label', words.providers);
   };
   const renderSummary = (ui, data) => {
     if (!data) { text(ui.summary, copy().unknown); return; }
@@ -344,6 +433,6 @@
     text(ui.summary, choice.model ? `${model?.label || choice.model} · ${identity}${effort}` : copy().follow);
     attr(ui.summary, 'title', ui.summary.textContent);
   };
-  window.__okwMobileSubagentView = { copy, effortLabel, text, attr, build, buildPicker, localize, renderSummary,
-    renderPicker, renderActivity, renderEfforts, clearsPool };
+  window.__okwMobileSubagentView = { copy, effortLabel, text, attr, build, buildPicker, createChooser, horizontal, localize,
+    renderSummary, renderEfforts, clearsPool, modelFragments: collisionFragments };
 }

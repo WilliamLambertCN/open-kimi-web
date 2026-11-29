@@ -54,8 +54,8 @@ const mockBackend = (initial, version, items) => {
     if (path === '/api/v1/config' && options?.method === 'POST') {
       const body = JSON.parse(options.body);
       posts.push(body);
-      if (hasNull(body.secondary_model)) invalid.push(body);
-      else if (body.secondary_model === null) config = { ...config, secondary_model: undefined };
+      if (body.secondary_model === null) config = { ...config, secondary_model: undefined };
+      else if (hasNull(body.secondary_model)) invalid.push(body);
       else if (body.secondary_model) {
         config = { ...config, secondary_model: deepMerge(config.secondary_model ?? {}, body.secondary_model) };
       }
@@ -136,7 +136,13 @@ const interact = (view, doc, settled) => {
     field.value = value;
     field.dispatchEvent(new view.Event('input', { bubbles: true }));
   };
-  const radioFor = (alias) => cardFor(alias).querySelector('input[type="radio"]');
+  const expand = (alias) => {
+    const card = cardFor(alias);
+    if (!card.open) card.querySelector('summary').click();
+    return card;
+  };
+  const setDefault = (alias) => expand(alias).querySelector('.okw-pool-default').click();
+  const isDefault = (alias) => !cardFor(alias).querySelector('.okw-pool-badge').hidden;
   const searchInput = () => doc.getElementById('okw-pool-search');
   const typeSearch = (value) => {
     searchInput().value = value;
@@ -148,7 +154,7 @@ const interact = (view, doc, settled) => {
     return event;
   };
   return {
-    dialog, open, button, click, entries, triggers, entryError, cards, cardFor, description, write, radioFor,
+    dialog, open, button, click, entries, triggers, entryError, cards, cardFor, description, write, expand, setDefault, isDefault,
     searchInput, typeSearch, key,
     pickerRows: () => [...dialog().querySelectorAll('.okw-pool-chooser .model-row')],
     chips: () => [...dialog().querySelectorAll('.chip')],
@@ -161,18 +167,22 @@ const interact = (view, doc, settled) => {
 
 const installDefaults = {
   mobile: true, touch: true, locale: 'en', version: '2.6.1', items: [], title: 'Settings',
-  scoped: true, desktop: true, desktopTab: 'Agent & Sessions', desktopSection: true, hiddenPanel: false,
+  scoped: true, desktop: true, desktopTab: 'Agent & Sessions', desktopSection: true, hiddenPanel: false, poolFileEdit: null,
 };
 
 export async function install(options = {}) {
   const { mobile, touch, locale, version, items, section, config,
-    title, scoped, desktop, desktopTab, desktopSection, hiddenPanel } = { ...installDefaults, ...options };
+    title, scoped, desktop, desktopTab, desktopSection, hiddenPanel, poolFileEdit } = { ...installDefaults, ...options };
   const frame = document.createElement('iframe');
   document.body.append(frame);
   frames.push(frame);
   const view = frame.contentWindow;
   const doc = view.document;
   doc.documentElement.lang = 'en';
+  if (poolFileEdit !== null) {
+    const meta = doc.createElement('meta');
+    meta.name = 'okw-pool-file-edit'; meta.content = poolFileEdit; doc.head.append(meta);
+  }
   doc.body.innerHTML = `<div class="app${mobile ? ' mobile' : ''}"><div class="chat-scroll"></div>
     <div class="sc-body"></div></div>` + markup(title, scoped)
     + (desktop ? desktopMarkup(desktopTab, desktopSection, hiddenPanel) : '');

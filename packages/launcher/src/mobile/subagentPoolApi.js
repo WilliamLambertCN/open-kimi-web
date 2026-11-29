@@ -129,6 +129,34 @@
       if (!verifySaved(latest, next, patch)) throw new Error('saveMismatch');
       return next;
     };
-    window.__okwSubagentPoolApi = { load, draftFor, changed, patchFor, save };
+    const removalIssue = (draft, alias) => {
+      if (!subagent.canRemove()) return 'removeUnavailable';
+      if (changed(draft)) return 'removeDraft';
+      if (!draft.entries.has(alias)) return 'configChanged';
+      if (draft.entries.size > 1 && draft.defaultModel === alias) return 'removeDefault';
+      return '';
+    };
+    const verifyRemoved = (draft, alias, next) => {
+      const before = sectionOf(draft.base);
+      const after = sectionOf(next);
+      const saved = poolOf(after);
+      if (saved.entries.has(alias) || saved.default !== draft.defaultModel) return false;
+      const fields = ['defaultModel', 'defaultEffort', 'model', 'force'];
+      if (!fields.every((key) => before?.[key] === after?.[key])) return false;
+      return [...draft.entries].every(([id, description]) => id === alias || saved.entries.get(id) === description);
+    };
+    const remove = async (draft, alias, signal) => {
+      const issue = removalIssue(draft, alias);
+      if (issue) throw new Error(issue);
+      if (draft.entries.size === 1) return subagent.clearPool(sectionOf(draft.base), signal);
+      const expectedDescription = draft.entries.get(alias);
+      await subagent.removeCandidate({ alias, expectedDescription, expectedDefault: draft.defaultModel }, signal);
+      const next = await load(signal);
+      if (!verifyRemoved(draft, alias, next)) throw new Error('saveMismatch');
+      return next;
+    };
+    window.__okwSubagentPoolApi = {
+      load, draftFor, changed, patchFor, save, canRemove: subagent.canRemove, removalIssue, remove,
+    };
   }
 }

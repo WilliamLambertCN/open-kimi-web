@@ -2,7 +2,12 @@
   const installed = Symbol.for('open-kimi-web.mobile-subagent-api');
   if (!window[installed]) {
     window[installed] = true;
-    const state = { authorization: '', canClear: false, primaryAlias: false };
+    const state = { authorization: '', version: undefined };
+    const canClear = () => ['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0', '2.8.1'].includes(state.version);
+    const canRemove = () => ['2.8.0', '2.8.1'].includes(state.version) &&
+      !!window.document?.head.querySelector('meta[name="okw-pool-file-edit"][content="1"]');
+    const removePath = 'okw/subagent-pool/remove';
+    const removalErrors = ['configChanged', 'configLayout', 'saveMismatch'];
     const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
     const inherited = (section) => !section?.defaultModel && !section?.model && section?.models === undefined;
     const remember = (authorization) => {
@@ -19,13 +24,11 @@
       if (!apiUrl(resource)) return response;
       const url = new URL(resource instanceof Request ? resource.url : String(resource), location.href);
       if (url.pathname !== '/api/v1/meta') return response;
-      state.canClear = false; state.primaryAlias = false;
+      state.version = undefined;
       if (!response.ok || !validResponse(response)) return response;
       try {
         const envelope = await response.clone().json();
-        const version = envelope?.code === 0 ? envelope.data?.server_version : undefined;
-        state.primaryAlias = ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(version);
-        state.canClear = ['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(version);
+        if (envelope?.code === 0) state.version = envelope.data?.server_version;
       } catch {}
       return response;
     };
@@ -56,12 +59,18 @@
       };
     }
 
-    const responseData = async (response) => {
+    const responseError = (response, envelope, path) => {
+      if (path === removePath && [400, 409].includes(response.status) && removalErrors.includes(envelope?.msg)) {
+        return new Error(envelope.msg);
+      }
+      return new Error('requestFailed');
+    };
+    const responseData = async (response, path) => {
       if (!validResponse(response)) throw new Error('invalidResponse');
       if ([401, 403].includes(response.status)) throw new Error('authExpired');
       let envelope;
       try { envelope = await response.json(); } catch { throw new Error('invalidResponse'); }
-      if (!response.ok || envelope?.code !== 0) throw new Error('requestFailed');
+      if (!response.ok || envelope?.code !== 0) throw responseError(response, envelope, path);
       if (!object(envelope.data)) throw new Error('invalidResponse');
       return envelope.data;
     };
@@ -74,7 +83,7 @@
           headers: { authorization: state.authorization, 'content-type': 'application/json' },
         });
       } catch { throw new Error('requestFailed'); }
-      return responseData(response);
+      return responseData(response, path);
     };
     const modelInfo = (id, raw) => ({
       id, label: typeof raw.displayName === 'string' ? raw.displayName : id,
@@ -94,7 +103,8 @@
         supportEfforts: raw.support_efforts ?? model.supportEfforts,
       };
     };
-    const allowedModel = (id, raw) => object(raw) && typeof id === 'string' && (id !== 'primary' || state.primaryAlias);
+    const primaryAlias = () => ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(state.version);
+    const allowedModel = (id, raw) => object(raw) && typeof id === 'string' && (id !== 'primary' || primaryAlias());
     const modelsFor = (config, catalog) => {
       const models = new Map();
       for (const [id, raw] of Object.entries(config.models ?? {})) {
@@ -138,7 +148,7 @@
     const patchFor = (section, choice, models) => {
       if (!choice.model) {
         if (inherited(section)) return null;
-        if (!state.canClear) throw new Error('cannotFollow');
+        if (!canClear()) throw new Error('cannotFollow');
         return { secondary_model: null };
       }
       validateChoice(section, choice, models);
@@ -165,12 +175,15 @@
       const [config, catalog] = await Promise.all([request('config', { signal }), request('models', { signal })]);
       return { section: config.secondary_model, models: modelsFor(config, catalog) };
     };
+    const sameFields = (before, latest) => Object.keys(before).length === Object.keys(latest).length &&
+      Object.entries(before).every(([key, value]) => Object.hasOwn(latest, key) && latest[key] === value);
     const sameSection = (before, latest) => {
-      const expected = before?.models ?? {};
-      const actual = latest?.models ?? {};
-      return ['defaultModel', 'defaultEffort', 'model', 'force'].every((key) => before?.[key] === latest?.[key]) &&
-        Object.keys(expected).length === Object.keys(actual).length &&
-        Object.entries(expected).every(([id, description]) => Object.hasOwn(actual, id) && actual[id] === description);
+      if (before === latest) return true;
+      if (!object(before) || !object(latest)) return false;
+      const { models: expected, ...beforeFields } = before;
+      const { models: actual, ...latestFields } = latest;
+      if (!sameFields(beforeFields, latestFields)) return false;
+      return expected === actual || (object(expected) && object(actual) && sameFields(expected, actual));
     };
     const save = async (choice, signal, baseSection) => {
       const latest = await load(signal);
@@ -185,9 +198,29 @@
     const writeSection = (section, signal) => request('config', {
       method: 'POST', body: JSON.stringify({ secondary_model: section }), signal,
     });
+    const assertCanRemove = (signal) => {
+      if (!canRemove()) throw new Error('removeUnavailable');
+      if (signal?.aborted) throw new Error('requestFailed');
+    };
+    const removeCandidate = async (expected, signal) => {
+      assertCanRemove(signal);
+      const data = await request(removePath, { method: 'POST', body: JSON.stringify(expected), signal });
+      if (data.removed !== true) throw new Error('saveMismatch');
+    };
+    const clearPool = async (baseSection, signal) => {
+      assertCanRemove(signal);
+      const latest = await load(signal);
+      if (!sameSection(baseSection, latest.section)) throw new Error('configChanged');
+      assertCanRemove(signal);
+      if (!canClear()) throw new Error('cannotFollow');
+      await writeSection(null, signal);
+      const next = await load(signal);
+      if (next.section !== undefined) throw new Error('saveMismatch');
+      return next;
+    };
     window.__okwMobileSubagentApi = {
       load, save, inherited, choiceFor, modelsFor, effortsFor, availableEfforts, patchFor, verifySaved, writeSection,
-      supportedEffort,
+      supportedEffort, canRemove, removeCandidate, clearPool,
     };
   }
 }
