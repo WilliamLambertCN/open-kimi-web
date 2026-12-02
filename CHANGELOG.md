@@ -4,6 +4,13 @@
 版本号以已验证的官方 Kimi Code 兼容基线为准；`rN` 后缀是同一基线上的 GitHub tag/Release 修订序号，
 在 SemVer 中属于 prerelease。本项目当前不发布到 npm registry，也不依赖包管理器的自动升级排序。
 
+## [open-kimi-web v2.8.0-r4] - 2026-12-02
+
+- 手机上展开蓝点进度通知后，长标题会换行显示全文；收起时仍只占一行。没有正文或展开箭头的通知直接显示完整标题。
+- 桌面布局不变。已在官方 `2.8.0` 和 `2.8.1` 网页的 Chrome 手机视口验证，未在实体手机上测试。
+
+[open-kimi-web v2.8.0-r4]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r4
+
 ## [open-kimi-web v2.8.0-r3] - 2026-11-29
 
 - 手机从“会话设置 → 模型供应商”进入官方管理页，可添加、编辑或删除供应商及其模型。不另存 API Key。
