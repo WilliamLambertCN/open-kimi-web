@@ -42,7 +42,7 @@
 
 ## 快速上手
 
-> 非官方社区项目，与 Moonshot AI 无关联。[v2.8.0-r3][current-release] 新增手机供应商管理和候选模型多选，兼容基线仍为官方 `2.8.0`。
+> 非官方社区项目，与 Moonshot AI 无关联。[v2.8.0-r4][current-release] 修复手机展开进度通知后长标题仍被截断的问题，兼容基线仍为官方 `2.8.0`。
 > 下列命令固定安装 `2.8.0-r3`，不会升级已有官方 Kimi。
 
 **Windows：打开 PowerShell，粘贴运行。**
@@ -335,4 +335,4 @@ MIT 许可，见 [LICENSE](LICENSE) 和 [第三方声明](THIRD_PARTY_NOTICES.md
 
 [ci-badge]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml/badge.svg
 [ci-workflow]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r4
