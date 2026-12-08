@@ -4,6 +4,17 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Kimi Code 2.9 web startup (2.8.0-r5)
+
+The official 2.9.0 and 2.9.1 npm packages moved the web root from `dist-web` to `web-dist`.
+The launcher detects either root in the verified archive and extracts only the selected directory and the license.
+The cache layout, default fallback and general compatibility baseline remain unchanged.
+Cold-cache checks used the actual 2.8.0, 2.9.0 and 2.9.1 npm packages with their matching isolated backends.
+The homepage, entry module, boot script, OKW presentation script and authenticated metadata proxy responded successfully;
+unauthenticated metadata returned 401. These were HTTP startup checks, not browser feature acceptance.
+Version-gated enhancements, including workspace MP4 preview, mobile provider management and session ID copy,
+are not enabled on 2.9 by this change.
+
 ## Current baseline
 
 - Upstream: [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code).

@@ -1,4 +1,4 @@
-// Official-bundle mode: serve the self-contained `dist-web` SPA shipped in
+// Official-bundle mode: serve the self-contained web SPA shipped in
 // the MIT-licensed @moonshot-ai/kimi-code npm package instead of the bundled
 // OpenWeb build, with one intentional rebrand in its shared title composer. The
 // bundle is cached per version under ~/.open-kimi-web/official-web/<ver>/ so
@@ -87,9 +87,9 @@ export function patchRuntimeTitle(source) {
 
 function runCommand(command, args, cwd) {
   return new Promise((resolve, reject) => {
-    execFile(command, args, { windowsHide: true, cwd }, (err, _stdout, stderr) => {
+    execFile(command, args, { windowsHide: true, cwd }, (err, stdout, stderr) => {
       if (err) reject(new Error(`${command} ${args[0]} failed: ${String(stderr || err.message).trim()}`));
-      else resolve();
+      else resolve(stdout);
     });
   });
 }
@@ -120,8 +120,13 @@ export function curlDownload(url, destFile) {
 // Extracts `bundle.tgz` (staged inside destDir) into destDir. Runs with cwd +
 // relative names so Windows drive letters never reach tar (GNU tar parses
 // `C:` as a remote hostname).
-function extractTarball(destDir) {
-  return runCommand('tar', ['-xzf', 'bundle.tgz', '-C', '.', 'package/dist-web', 'package/LICENSE'], destDir);
+async function extractTarball(destDir) {
+  const listing = await runCommand('tar', ['-tzf', 'bundle.tgz'], destDir);
+  const entries = new Set(listing.split(/\r?\n/));
+  const webPath = ['package/web-dist', 'package/dist-web'].find((path) => entries.has(`${path}/index.html`));
+  if (!webPath) throw new Error('npm package has no web entry in package/web-dist or package/dist-web');
+  await runCommand('tar', ['-xzf', 'bundle.tgz', '-C', '.', webPath, 'package/LICENSE'], destDir);
+  return join(destDir, webPath);
 }
 
 async function patchJsAssets(webDir) {
@@ -190,8 +195,7 @@ async function downloadAndExtract({ version, urls, staging, downloadImpl, fetchI
       if (integrity !== null && (await sha512Integrity(tarball)) !== integrity) {
         throw new Error('downloaded tarball does not match the registry sha512 integrity');
       }
-      await extractTarball(staging);
-      const extracted = join(staging, 'package', 'dist-web');
+      const extracted = await extractTarball(staging);
       await cp(join(staging, 'package', 'LICENSE'), join(extracted, 'LICENSE'));
       if (!(await isBundleComplete(extracted))) {
         throw new Error('downloaded bundle is missing required files or assets');

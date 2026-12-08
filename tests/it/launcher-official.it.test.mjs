@@ -79,7 +79,7 @@ function fakeRegistryFetch(version) {
 
 async function makeFixtureTarball(version) {
   const staging = join(root, `package-src-${version}`);
-  const distWeb = join(staging, 'package', 'dist-web');
+  const distWeb = join(staging, 'package', 'web-dist');
   mkdirSync(join(distWeb, 'assets'), { recursive: true });
   writeFileSync(join(distWeb, 'index.html'), INDEX_HTML);
   writeFileSync(join(distWeb, 'boot.js'), BOOT_JS);
