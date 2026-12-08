@@ -4,7 +4,7 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
-## Kimi Code 2.9 web startup (2.8.0-r5)
+## Kimi Code 2.9 web startup (2.9.1-r1)
 
 The official 2.9.0 and 2.9.1 npm packages moved the web root from `dist-web` to `web-dist`.
 The launcher detects either root in the verified archive and extracts only the selected directory and the license.

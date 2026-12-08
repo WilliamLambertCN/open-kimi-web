@@ -4,13 +4,13 @@
 版本号以已验证的官方 Kimi Code 兼容基线为准；`rN` 后缀是同一基线上的 GitHub tag/Release 修订序号，
 在 SemVer 中属于 prerelease。本项目当前不发布到 npm registry，也不依赖包管理器的自动升级排序。
 
-## [open-kimi-web v2.8.0-r5] - 2026-12-08
+## [open-kimi-web v2.9.1-r1] - 2026-12-08
 
 - 修复 Kimi Code 2.9.0／2.9.1 后端已启动、OKW 却因找不到网页资源而退出的问题。
   下载器支持新版 npm 包的 `web-dist` 和旧包的 `dist-web`，不改现有安装或网页缓存。
 - 这是启动修复，不是完整的 2.9 增强功能适配；兼容基线仍为官方 2.8.0。
 
-[open-kimi-web v2.8.0-r5]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r5
+[open-kimi-web v2.9.1-r1]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r1
 
 ## [open-kimi-web v2.8.0-r4] - 2026-12-02
 
