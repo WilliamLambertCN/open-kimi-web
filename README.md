@@ -42,15 +42,15 @@
 
 ## 快速上手
 
-> 非官方社区项目，与 Moonshot AI 无关联。[v2.8.0-r4][current-release] 修复手机展开进度通知后长标题仍被截断的问题，兼容基线仍为官方 `2.8.0`。
-> 下列命令固定安装 `2.8.0-r4`，不会升级已有官方 Kimi。
+> 非官方社区项目，与 Moonshot AI 无关联。[v2.9.1-r1][current-release] 修复官方 2.9.0／2.9.1 的网页启动问题；2.9 的部分增强尚未适配。
+> 下列命令固定安装 `2.9.1-r1`，不会升级已有官方 Kimi。
 
 **Windows：打开 PowerShell，粘贴运行。**
 
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '2.8.0-r4'
+    $version = '2.9.1-r1'
     $github = "https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v$version/okw-install-$version.zip"
     $defaultProxy = 'https://ghfast.top'
     $proxy = $env:OPEN_KIMI_WEB_GITHUB_PROXY
@@ -59,7 +59,7 @@
     elseif ($proxy -cnotin @($defaultProxy, "$defaultProxy/")) {
         throw "OPEN_KIMI_WEB_GITHUB_PROXY must be $defaultProxy or 0 (disable)."
     }
-    $digest = '6b700f7666da4a61da95f992f5dbd71efec7df262ec842ac546f256f2df16a13'
+    $digest = 'c69ca2db283378215cc23cd9fa1a7fee9313dbdcf00a653ae28ee58628ab2d1e'
     $stage = Join-Path ([IO.Path]::GetTempPath()) ('okw-install-' + [Guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     $archive = Join-Path $stage 'installer.zip'
@@ -73,7 +73,7 @@
             (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -eq $digest)
     }
     try {
-        $env:OPEN_KIMI_WEB_INSTALL_SHA256 = 'f739cf8388967f1c84069401410bcd2299c91e1f12eacba508255caa96253cdc'
+        $env:OPEN_KIMI_WEB_INSTALL_SHA256 = '5d82640440257178307b6224cc00e458caed4ed0f574c4b650c31d52372a8073'
         $follow = @('--location', '--proto-redir', '=https', '--max-redirs', '4')
         $ready = $false
         if ($proxy) {
@@ -105,17 +105,17 @@
 ```sh
 (
   set -eu
-  version='2.8.0-r4'
+  version='2.9.1-r1'
   github="https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v$version/okw-install-$version.tar.gz"
   default_proxy='https://ghfast.top'
   proxy=${OPEN_KIMI_WEB_GITHUB_PROXY:-$default_proxy}
-  digest='aaa2f11571fe1b4dbbb9260446aee05fafc7698ad9b65d7202484305607d06c6'
+  digest='1eec4fc8bcacb934f4b55d5cf4cf0c8c807fc84536891fd58ef3d744eff597e2'
   case "$proxy" in
     0) proxy='' ;;
     "$default_proxy"|"$default_proxy/") ;;
     *) printf '%s\n' "OPEN_KIMI_WEB_GITHUB_PROXY must be $default_proxy or 0 (disable)." >&2; exit 1 ;;
   esac
-  export OPEN_KIMI_WEB_INSTALL_SHA256='f739cf8388967f1c84069401410bcd2299c91e1f12eacba508255caa96253cdc'
+  export OPEN_KIMI_WEB_INSTALL_SHA256='5d82640440257178307b6224cc00e458caed4ed0f574c4b650c31d52372a8073'
   stage=$(mktemp -d "${TMPDIR:-/tmp}/okw-install-XXXXXXXX")
   trap 'rm -rf "$stage"' EXIT
   trap 'exit 1' HUP INT TERM
@@ -335,4 +335,4 @@ MIT 许可，见 [LICENSE](LICENSE) 和 [第三方声明](THIRD_PARTY_NOTICES.md
 
 [ci-badge]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml/badge.svg
 [ci-workflow]: https://github.com/WilliamLambertCN/open-kimi-web/actions/workflows/ci.yml
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r4
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r1
