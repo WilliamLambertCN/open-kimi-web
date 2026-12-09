@@ -179,14 +179,16 @@ describe('isBundleComplete', () => {
 });
 
 // Builds a real npm-tarball-shaped fixture so staging runs without mocks.
-async function makeFixtureTarball(version, webDir = 'dist-web') {
+async function makeFixtureTarball(version, webDir = 'dist-web', options = {}) {
   const staging = join(root, `src-${version}-${Math.random().toString(36).slice(2)}`);
   const distWeb = join(staging, 'package', webDir);
   mkdirSync(join(distWeb, 'assets'), { recursive: true });
   writeFileSync(join(distWeb, 'index.html'), INDEX_HTML);
-  writeFileSync(join(distWeb, 'boot.js'), 'upstream boot\n');
+  if (options.omitBoot !== true) writeFileSync(join(distWeb, 'boot.js'), 'upstream boot\n');
   writeFileSync(join(distWeb, 'assets', `index-${version}.js`), BUNDLE_TITLE_SNIPPET);
-  writeFileSync(join(staging, 'package', 'LICENSE'), 'MIT, Copyright (c) Moonshot AI\n');
+  if (options.omitLicense !== true) {
+    writeFileSync(join(staging, 'package', 'LICENSE'), 'MIT, Copyright (c) Moonshot AI\n');
+  }
   const tarball = join(root, `fixture-${version}.tgz`);
   // cwd + relative names: GNU tar reads `C:` as a remote host otherwise.
   await tar('tar', ['-czf', 'fixture.tgz', 'package'], { cwd: staging });
@@ -195,6 +197,8 @@ async function makeFixtureTarball(version, webDir = 'dist-web') {
   return tarball;
 }
 
+const offlineFetch = () => Promise.resolve({ ok: false, status: 404 });
+
 describe('ensureOfficialBundle', () => {
   it('stages, patches, and drops boot.js + LICENSE into the cache on a miss', async () => {
     const tarball = await makeFixtureTarball('1.2.3');
@@ -202,7 +206,9 @@ describe('ensureOfficialBundle', () => {
     const { copyFileSync } = await import('node:fs');
     const downloadImpl = vi.fn(async (_url, dest) => copyFileSync(tarball, dest));
     const log = vi.fn();
-    const result = await ensureOfficialBundle({ version: '1.2.3', cacheDir, downloadImpl, log });
+    const result = await ensureOfficialBundle({
+      version: '1.2.3', cacheDir, downloadImpl, fetchImpl: offlineFetch, log,
+    });
     expect(result).toEqual({ dir: cacheDir, cached: false });
     expect(downloadImpl).toHaveBeenCalledOnce();
     expect(log.mock.calls.some(([line]) => line.includes('registry.npmjs.org'))).toBe(true);
@@ -219,13 +225,30 @@ describe('ensureOfficialBundle', () => {
     expect(patchedJs).not.toContain('Kimi Code');
   });
 
-  it('rejects packages missing both known web roots without publishing a cache', async () => {
-    const version = '2.9.9';
-    const tarball = await makeFixtureTarball(version, 'unknown-web');
+  it('stages and patches packages shipped under package/web-dist', async () => {
+    const tarball = await makeFixtureTarball('2.9.1', 'web-dist');
+    const cacheDir = join(root, 'official-web', '2.9.1');
+    const downloadImpl = vi.fn(async (_url, dest) => copyFileSync(tarball, dest));
+    const fetchImpl = integrityFetch('2.9.1', tarball);
+    const result = await ensureOfficialBundle({ version: '2.9.1', cacheDir, downloadImpl, fetchImpl });
+    expect(result).toEqual({ dir: cacheDir, cached: false });
+    expect(downloadImpl).toHaveBeenCalledOnce();
+    expect(await isBundleComplete(cacheDir)).toBe(true);
+    expect(readFileSync(join(cacheDir, 'index.html'), 'utf8')).toContain(`<title>${OFFICIAL_PAGE_TITLE}</title>`);
+  });
+
+  it.each([
+    ['unknown web root', '2.9.9', 'unknown-web', {}, /no web entry in package\/web-dist or package\/dist-web/],
+    ['missing LICENSE', '2.9.8', 'web-dist', { omitLicense: true }, /missing package\/LICENSE/],
+    ['incomplete bundle', '2.9.7', 'web-dist', { omitBoot: true }, /missing required files or assets/],
+  ])('rejects valid tarballs with %s without mirror fallback or cache write', async (_label, version, webDir, opts, msg) => {
+    const tarball = await makeFixtureTarball(version, webDir, opts);
     const cacheDir = join(root, 'official-web', version);
-    const downloadImpl = async (_url, dest) => copyFileSync(tarball, dest);
-    await expect(ensureOfficialBundle({ version, cacheDir, downloadImpl, fetchImpl: integrityFetch(version, tarball) }))
-      .rejects.toThrow('npm package has no web entry in package/web-dist or package/dist-web');
+    const downloadImpl = vi.fn(async (_url, dest) => copyFileSync(tarball, dest));
+    await expect(
+      ensureOfficialBundle({ version, cacheDir, downloadImpl, fetchImpl: integrityFetch(version, tarball) }),
+    ).rejects.toThrow(msg);
+    expect(downloadImpl).toHaveBeenCalledOnce();
     expect(existsSync(cacheDir)).toBe(false);
   });
 
@@ -251,7 +274,7 @@ describe('ensureOfficialBundle', () => {
       const { copyFileSync } = await import('node:fs');
       copyFileSync(tarball, dest);
     };
-    await ensureOfficialBundle({ version: '7.8.9', cacheDir, downloadImpl });
+    await ensureOfficialBundle({ version: '7.8.9', cacheDir, downloadImpl, fetchImpl: offlineFetch });
     expect(await isBundleComplete(cacheDir)).toBe(true);
   });
 });
@@ -264,7 +287,9 @@ describe('ensureOfficialBundle fallback and concurrency', () => {
       if (downloadImpl.mock.calls.length === 1) writeFileSync(dest, '<html>proxy error</html>');
       else copyFileSync(tarball, dest);
     });
-    await expect(ensureOfficialBundle({ version: '0.0.1', cacheDir, downloadImpl })).resolves.toEqual({
+    await expect(
+      ensureOfficialBundle({ version: '0.0.1', cacheDir, downloadImpl, fetchImpl: offlineFetch }),
+    ).resolves.toEqual({
       dir: cacheDir,
       cached: false,
     });
@@ -276,8 +301,8 @@ describe('ensureOfficialBundle fallback and concurrency', () => {
     const cacheDir = join(root, 'official-web', '0.0.2');
     const downloadImpl = vi.fn(async (_url, dest) => copyFileSync(tarball, dest));
     const results = await Promise.all([
-      ensureOfficialBundle({ version: '0.0.2', cacheDir, downloadImpl }),
-      ensureOfficialBundle({ version: '0.0.2', cacheDir, downloadImpl }),
+      ensureOfficialBundle({ version: '0.0.2', cacheDir, downloadImpl, fetchImpl: offlineFetch }),
+      ensureOfficialBundle({ version: '0.0.2', cacheDir, downloadImpl, fetchImpl: offlineFetch }),
     ]);
     expect(downloadImpl).toHaveBeenCalledOnce();
     expect(results.map(({ cached }) => cached).sort()).toEqual([false, true]);
@@ -297,7 +322,7 @@ describe('ensureOfficialBundle fallback and concurrency', () => {
     writeFileSync(join(cacheDir, 'sentinel'), 'keep damaged cache until replacement is ready');
     const downloadImpl = vi.fn(async () => { throw new Error('curl: (56) recv failure'); });
     await expect(
-      ensureOfficialBundle({ version: '0.0.0', cacheDir, downloadImpl }),
+      ensureOfficialBundle({ version: '0.0.0', cacheDir, downloadImpl, fetchImpl: offlineFetch }),
     ).rejects.toThrow(/registry\.npmjs\.org[\s\S]*registry\.npmmirror\.com/);
     expect(downloadImpl.mock.calls.map(([url]) => url)).toEqual(tarballUrls('0.0.0'));
     expect(await isBundleComplete(cacheDir)).toBe(false);

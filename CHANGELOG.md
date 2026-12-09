@@ -4,6 +4,18 @@
 版本号以已验证的官方 Kimi Code 兼容基线为准；`rN` 后缀是同一基线上的 GitHub tag/Release 修订序号，
 在 SemVer 中属于 prerelease。本项目当前不发布到 npm registry，也不依赖包管理器的自动升级排序。
 
+## [open-kimi-web v2.9.1-r2] - 2026-12-09
+
+- 精确 `2.8.0`／`2.8.1` 网页的侧聊（含 `/btw` 首条消息）默认改用该会话所在设备的子代理模型配置，
+  未单独配置子代理时回退跟随主模型；手动选模仅作用于当前侧聊，刷新后恢复默认。
+- 用量统计新增未确认模型 ID 的“按别名归组”展示与 `alias:*` 独立单价覆盖，并支持 `-fast`（2.5 倍）和
+  `-healthcare`（1 倍，含长上下文分档）默认变体倍率；价格区域支持可折叠的公开模型价格目录排序与选用。
+- 官方网页包下载在确认归档缺少 `package/web-dist`／`package/dist-web`、`package/LICENSE` 或必备文件时立即报错，
+  不再误切到备用镜像重下等待超时；一般兼容基线仍为官方 `2.8.0`。
+- 更新不升级已有官方 Kimi、不迁移会话或自动重启；更新后请重启旧服务并刷新网页。
+
+[open-kimi-web v2.9.1-r2]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r2
+
 ## [open-kimi-web v2.9.1-r1] - 2026-12-08
 
 - 修复 Kimi Code 2.9.0／2.9.1 后端已启动、OKW 却因找不到网页资源而退出的问题。

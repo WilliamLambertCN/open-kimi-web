@@ -32,6 +32,6 @@ describe('2.6 conversation usage identity', () => {
       from: 900, to: 1100, model: null, workspace: null, bucket: 'hour',
     });
     expect(data.totals).toMatchObject({ totalInput: 30, output: 30, requests: 1, costUsd: null, costComplete: false });
-    expect(data.models[0]).toMatchObject({ id: 'unresolved', aliases: ['rebound-alias'], price: null });
+    expect(data.models[0]).toMatchObject({ id: 'alias:rebound-alias', aliases: ['rebound-alias'], price: null });
   });
 });

@@ -387,9 +387,36 @@ function priceDescriptor(alias, pricing, entry, mapping, retained = null) {
   };
 }
 
-export function resolvedPrice(modelId, pricing) {
+function scaledRates(rates, factor) {
+  if (!rates) return rates;
+  return Object.fromEntries(Object.entries(rates).map(([key, value]) => [key, value === null ? null : value * factor]));
+}
+
+function variantPrice(modelId, mapping, resolveBase) {
+  const variant = /-(fast|healthcare)$/.exec(modelId);
+  if (!variant || variant.index === 0) return null;
+  const baseId = modelId.slice(0, variant.index);
+  const base = resolveBase(baseId);
+  if (!base) return null;
+  const factor = variant[1] === 'fast' ? 2.5 : 1;
+  const manualRates = { ...scaledRates(base.manualRates, factor), ...mapping?.rates };
+  return { ...base, modelId, source: mapping?.rates ? 'manual' : 'variant-default',
+    baseModelId: baseId, multiplier: factor, rates: { ...scaledRates(base.rates, factor), ...manualRates },
+    tiers: base.tiers?.map((tier) => ({ ...tier, rates: scaledRates(tier.rates, factor) })),
+    manualRates, custom: mapping?.rates !== undefined };
+}
+
+function defaultVariantPrice(modelId, pricing, mapping, alias) {
+  if (mapping?.catalogKey || RATE_FIELDS.every((field) => Object.hasOwn(mapping?.rates ?? {}, field))) return null;
+  return variantPrice(modelId, mapping, (base) => resolvedPrice(base, pricing, alias));
+}
+
+export function resolvedPrice(modelId, pricing, alias = false) {
   if (modelId === null) return null;
-  const mapping = Object.hasOwn(pricing.mappings, modelId) ? pricing.mappings[modelId] : undefined;
+  const key = alias ? `alias:${modelId}` : modelId;
+  const mapping = Object.hasOwn(pricing.mappings, key) ? pricing.mappings[key] : undefined;
+  const variant = defaultVariantPrice(modelId, pricing, mapping, alias);
+  if (variant) return variant;
   const { entry, retained } = mappedEntry(modelId, pricing, mapping);
   if (entry === undefined && mapping?.rates === undefined) return null;
   return priceDescriptor(modelId, pricing, entry, mapping, retained);
