@@ -178,12 +178,10 @@ describe('isBundleComplete', () => {
   });
 });
 
-// Builds a real npm-tarball-shaped fixture (package/dist-web + package/LICENSE)
-// so the staging path — extraction, patching, boot.js, atomic rename — runs
-// for real instead of being mocked away.
-async function makeFixtureTarball(version) {
+// Builds a real npm-tarball-shaped fixture so staging runs without mocks.
+async function makeFixtureTarball(version, webDir = 'dist-web') {
   const staging = join(root, `src-${version}-${Math.random().toString(36).slice(2)}`);
-  const distWeb = join(staging, 'package', 'dist-web');
+  const distWeb = join(staging, 'package', webDir);
   mkdirSync(join(distWeb, 'assets'), { recursive: true });
   writeFileSync(join(distWeb, 'index.html'), INDEX_HTML);
   writeFileSync(join(distWeb, 'boot.js'), 'upstream boot\n');
@@ -219,6 +217,16 @@ describe('ensureOfficialBundle', () => {
       fs.readFile(join(cacheDir, 'assets', 'index-1.2.3.js'), 'utf8'));
     expect(patchedJs).toContain(' | open Kimi-Code');
     expect(patchedJs).not.toContain('Kimi Code');
+  });
+
+  it('rejects packages missing both known web roots without publishing a cache', async () => {
+    const version = '2.9.9';
+    const tarball = await makeFixtureTarball(version, 'unknown-web');
+    const cacheDir = join(root, 'official-web', version);
+    const downloadImpl = async (_url, dest) => copyFileSync(tarball, dest);
+    await expect(ensureOfficialBundle({ version, cacheDir, downloadImpl, fetchImpl: integrityFetch(version, tarball) }))
+      .rejects.toThrow('npm package has no web entry in package/web-dist or package/dist-web');
+    expect(existsSync(cacheDir)).toBe(false);
   });
 
   it('hits the cache without downloading', async () => {

@@ -313,6 +313,11 @@
     color: rgba(255, 255, 255, .67);
   }
 
+  .app.mobile .progress-row:is(.open, :not(.expandable)) .pg-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .app.mobile .empty-hint-title {
     color: rgba(255, 255, 255, .84);
     font-size: 31px;

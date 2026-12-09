@@ -60,6 +60,15 @@ describe('presentation theme layout boundaries', () => {
     );
   });
 
+  it('wraps mobile progress titles only when expanded or when the row has no disclosure', () => {
+    const rules = [...presentationCss.matchAll(/([^{}]*\.pg-title[^{}]*)\{([^}]*)\}/g)];
+    expect(rules.map(([, selector]) => selector.trim())).toEqual([
+      '.app.mobile .progress-row:is(.open, :not(.expandable)) .pg-title',
+    ]);
+    expect(rules[0][2]).toMatch(/white-space:\s*normal;/);
+    expect(rules[0][2]).toMatch(/overflow-wrap:\s*anywhere;/);
+  });
+
   it('caps the mobile settings sheet below full height so the scrim stays tappable', () => {
     expect(presentationCss).toMatch(
       /\.sheet-root\.okw-settings\s+\.sheet-panel\s*\{[^}]*max-height:\s*85dvh/s,

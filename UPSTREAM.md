@@ -4,6 +4,17 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Kimi Code 2.9 web startup (2.9.1-r1)
+
+The official 2.9.0 and 2.9.1 npm packages moved the web root from `dist-web` to `web-dist`.
+The launcher detects either root in the verified archive and extracts only the selected directory and the license.
+The cache layout, default fallback and general compatibility baseline remain unchanged.
+Cold-cache checks used the actual 2.8.0, 2.9.0 and 2.9.1 npm packages with their matching isolated backends.
+The homepage, entry module, boot script, OKW presentation script and authenticated metadata proxy responded successfully;
+unauthenticated metadata returned 401. These were HTTP startup checks, not browser feature acceptance.
+Version-gated enhancements, including workspace MP4 preview, mobile provider management and session ID copy,
+are not enabled on 2.9 by this change.
+
 ## Current baseline
 
 - Upstream: [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code).
@@ -17,7 +28,7 @@ or a vendored transcript implementation.
   Exact npm runtime checks are summarized below and in `liveTestedServerVersions`; they are not a full protocol guarantee.
   Missing-install preparation and metadata-failure UI fallback select exact `2.8.0`.
   Existing usable CLIs are reused. This adaptation does not upgrade user CLIs, restart production services or change networking.
-- Open Kimi Web `2.8.0-r3` retains this baseline. See [the Release page][current-release] for publication status and downloads.
+- Open Kimi Web `2.8.0-r4` retains this baseline. See [the Release page][current-release] for publication status and downloads.
   Exact 2.7.2 and 2.8.0 use paginated v1 session listings, native archive deletion and native streaming.
   Managed web restart must not treat a session inventory as permission to stop either backend.
   Request metric values, formulas and accessible labels are unchanged, with no native hover tooltip.
@@ -32,6 +43,13 @@ or a vendored transcript implementation.
   Existing workspace, native trust, session ownership, model confirmation, mobile model, locale, gzip,
   statistics and safe self-update boundaries remain unchanged. No user CLI upgrade or production restart is automatic.
 - Machine-readable inspected versions, exact integrity values and historical contracts: `upstream.json`.
+
+## Mobile progress notification titles (2.8.0-r4)
+
+Expanded progress notifications wrap their titles on mobile. Collapsed rows retain the single-line summary;
+title-only notifications wrap without a tap. Desktop layout and session data are unchanged.
+Chrome touch viewports were tested with the official 2.8.0 and 2.8.1 web apps and fictional session data,
+including the original appearance and Nocturne. These were not physical Android device tests.
 
 ## Mobile providers and candidate multiselect (2.8.0-r3)
 
@@ -272,7 +290,7 @@ older release results.
 
 This section retains the exact 2.6.0/2.6.1 adaptation and its historical checks.
 The 2.6.1-r9 installation commands, package/plugin version and 2.6.1 installer/fallback pins belonged to that release;
-current 2.8.0-r3 defaults and differences are documented above. No existing official CLI is upgraded automatically.
+current 2.8.0-r4 defaults and differences are documented above. No existing official CLI is upgraded automatically.
 
 The exact 2.6.1 release fixes long-session replay performance and usage-anchored token counting/compaction.
 Its 638 `dist-web` files are byte-identical to 2.6.0, including the entry bundle, so the UI and patch decisions stay the same.
@@ -729,7 +747,7 @@ Release assets retain matching SHA-256 checks. Actual platform checks have limit
 PowerShell forwards the coordinator's double-dash options unchanged, for example:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r3 --no-integrate
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r4 --no-integrate
 ```
 
 `--version` selects the formal launcher Release, not the script revision or official Kimi version.
@@ -757,7 +775,7 @@ Official Kimi that was already on PATH remains available; one that previously ne
 The dedicated prefix retains standard npm-global identity for `update`; the updater searches adjacent npm before PATH.
 Package-only users must execute that prefix's launcher with the selected absolute Node path, rather than a bare node,
 default npm root or an older PATH command. The installer prints absolute Node/launcher commands, with `&` for PowerShell.
-Existing users can check for `2.8.0-r3` with `update --check` and install it with `update` once the Release is available.
+Existing users can check for `2.8.0-r4` with `update --check` and install it with `update` once the Release is available.
 No same-version reinstall, installer rerun or installation switch is required. Source updates still require clean main
 tracking origin/main and a fast-forward. Restart and refresh remain manual; historical tags and remaining assets are unchanged.
 Some older tgz assets were withdrawn in earlier releases.
@@ -1116,7 +1134,7 @@ but the full artifacts were not recaptured, so these snapshots do not claim
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
 [release241r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r2
 [release241r3]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r3
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r4
 [official-252-changelog]:
   https://github.com/MoonshotAI/kimi-code/blob/1c142a007c10e881602690def96057c23a2baa12/apps/kimi-code/CHANGELOG.md
 [official-231-release]: https://github.com/MoonshotAI/kimi-code/releases/tag/%40moonshot-ai/kimi-code%402.3.1

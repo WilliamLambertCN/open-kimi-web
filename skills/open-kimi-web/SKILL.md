@@ -11,7 +11,7 @@ description: |
 Open Kimi Web 是**非官方**的轻量增强 launcher：默认保留 Kimi Code 官方 Web 与后端，
 在外层增加 HTTPS、直达链接、移动页面修复、供应商模型排序、工作区置顶和已归档会话永久删除。
 
-[`2.8.0-r3`][current-release] 的一般兼容基线仍为官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1`。
+[`2.9.1-r1`][current-release] 的一般兼容基线仍为官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1`。
 请求指标不查版本号，只在实际入口的全部代码结构匹配后启用；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
 看终端 `request metrics: active` 或首页 `open-kimi-web-request-metrics` 确认状态；不只凭增强网址判断成功。
 保留逐调用 TTFT、包含等待的平均 TPS、缓存命中和历史位置；侧聊可独立选模。
@@ -112,17 +112,17 @@ setup 建立稳定根并启用签发，不修改设备信任或网络，不启�
 无需克隆仓库或手动下载脚本。
 Windows PowerShell ≥ 5.1／macOS-Linux sh 的新版命令固定 Release 版本和两个 SHA-256，先验安装器再验包。
 公开附件默认先从 GitHub 下载，慢或失败才试 GHFast；无需设置环境变量。无法校验就停止，不回退 main／旧包。
-先核对 README 命令固定的版本，不把旧版入口当成 `2.8.0-r3`。以下安装示例须等对应附件发布后再执行。
+先核对 README 命令固定的版本，不把旧版入口当成 `2.9.1-r1`。以下安装示例须等对应附件发布后再执行。
 本地入口与 helpers 必须来自同一提交：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r3
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.8.0-r3 --no-integrate
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.9.1-r1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 --version 2.9.1-r1 --no-integrate
 ```
 
 ```sh
-sh scripts/install.sh --version 2.8.0-r3
-sh scripts/install.sh --version 2.8.0-r3 --no-integrate
+sh scripts/install.sh --version 2.9.1-r1
+sh scripts/install.sh --version 2.9.1-r1 --no-integrate
 ```
 
 - 无需预装 Node／npm／Corepack／pnpm／Git／官方 Kimi，仍需联网与标准 PATH curl／tar，不是离线安装。
@@ -152,7 +152,7 @@ sh scripts/install.sh --version 2.8.0-r3 --no-integrate
 不需要 Corepack／pnpm：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.8.0-r3/open-kimi-web-2.8.0-r3.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.9.1-r1/open-kimi-web-2.9.1-r1.tgz
 ```
 
 仅用户明确需要源码开发且已有 Node ≥ 22／Git／Corepack 时，提供源码路线：
@@ -281,7 +281,7 @@ Windows 一键安装器加入的私有 Node User PATH 项在 r9 撤销后仍保�
 ## 安装自更新（r8 起可用）
 
 `v2.1.1-r8` 起提供 update；安装版本与固定 tgz 链接见项目 README 的“快速上手”。
-旧版可运行 `update --check`／`update`，先核对实际安装和目标 `2.8.0-r3`。
+旧版可运行 `update --check`／`update`，先核对实际安装和目标 `2.9.1-r1`。
 不要求同版重装、重跑安装器或追加 `--switch-installation`；源码仍须干净 main 跟踪 origin/main，只做快进。
 历史清理前的旧克隆不能快进：先备份改动，再重新克隆并按 README 切换接管，不强制覆盖。
 完成后用户自行重启旧 launcher／对应 backend 并刷新；独立 target 须重启实际后端，不自动开启 Tower。
@@ -373,6 +373,6 @@ Auto 合法提交 `defaultEffort: ''`；旧版不能以空／null 或省略字�
 [upstream-menu]:
   https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md#session-menus-and-opt-in-local-ca-in-241-r3
 [changelog-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/CHANGELOG.md
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r3
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r1
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
