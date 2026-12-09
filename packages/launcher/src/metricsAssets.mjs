@@ -10,6 +10,7 @@ import { patchOfficialStreaming } from './officialStreaming.mjs';
 import { VIDEO_ASSET_PREFIX, patchOfficialWorkspaceVideo } from './officialWorkspaceVideo.mjs';
 import { MOBILE_SESSION_IDS_PREFIX, patchMobileSessionIds } from './officialMobileSessionIds.mjs';
 import { MOBILE_PROVIDERS_ASSET_PREFIX, patchOfficialMobileProviders } from './officialMobileProviders.mjs';
+import { patchSideChatDefault, SIDE_CHAT_DEFAULT_PREFIX } from './officialSideChatDefault.mjs';
 import { resolveStaticPath, serveStatic } from './staticFiles.mjs';
 
 const SOURCE_LIMIT = 16 * 1024 * 1024;
@@ -54,7 +55,11 @@ function patchBundle(text, version) {
   const withIds = patchMobileSessionIds(video.text, version);
   const mobile = patchOfficialMobileProviders(withIds, version);
   const mobilePrefix = withIds === video.text ? prefix : MOBILE_SESSION_IDS_PREFIX;
-  return { state: state(metrics), patched: mobile.text, prefix: mobile.patched ? MOBILE_PROVIDERS_ASSET_PREFIX : mobilePrefix,
+  const patched = patchSideChatDefault(mobile.text, version);
+  const hasSubagentDefault = patched !== mobile.text;
+  const previousPrefix = mobile.patched ? MOBILE_PROVIDERS_ASSET_PREFIX : mobilePrefix;
+  return { state: state(metrics), patched, prefix: hasSubagentDefault ? SIDE_CHAT_DEFAULT_PREFIX : previousPrefix,
+    hasSubagentDefault,
     streamingState: version === '2.6.3' ? state(streaming) : 'disabled',
     modelThinkingState: ['2.7.2', '2.8.0'].includes(version) ? state(thinking) : 'disabled',
     imagePreviewState: ['2.7.2', '2.8.0'].includes(version) ? state(image) : 'disabled',
@@ -101,7 +106,7 @@ export function metricsHtml(html, metrics) {
 
 export async function serveMetricsAssets(req, res, { publicDir, metrics }) {
   const path = (req.url ?? '').split('?')[0];
-  const prefixes = [MOBILE_PROVIDERS_ASSET_PREFIX, MOBILE_SESSION_IDS_PREFIX, VIDEO_ASSET_PREFIX,
+  const prefixes = [SIDE_CHAT_DEFAULT_PREFIX, MOBILE_PROVIDERS_ASSET_PREFIX, MOBILE_SESSION_IDS_PREFIX, VIDEO_ASSET_PREFIX,
     METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX,
     THINKING_ASSET_PREFIX, THINKING_PREVIEW_ASSET_PREFIX, IMAGE_PREVIEW_ASSET_PREFIX, SESSION_MEDIA_ASSET_PREFIX];
   const prefix = prefixes.find((value) => path === value || path.startsWith(`${value}/`));

@@ -21,7 +21,7 @@
       if (value.effort && !efforts(model).includes(value.effort)) throw new Error('effortUnsupported');
       const id = key(session, agent);
       choices.delete(id);
-      if (value.model) choices.set(id, { model: value.model, effort: value.effort || '' });
+      if (value.model !== '') choices.set(id, { model: value.model, effort: value.effort || '' });
       while (choices.size > 64) choices.delete(choices.keys().next().value);
     };
     const thinking = (model, selected, inherited) => {
@@ -29,6 +29,20 @@
       if (selected && available.includes(selected)) return selected;
       if (available.includes(inherited)) return inherited;
       return available.includes('on') ? 'on' : 'off';
+    };
+    const hasSubagentDefault = !!document.head.querySelector('meta[name="okw-sidechat-subagent-default"]');
+    const resolvePrompt = async (session, agent, getConfig, main, resolveThinking) => {
+      const selected = choices.get(key(session, agent));
+      if (selected?.model === null) return { model: main, thinking: resolveThinking(main) };
+      if (selected) {
+        const model = models.find((item) => item.id === selected.model);
+        if (!model) throw new Error('modelMissing');
+        return { model: selected.model, thinking: thinking(model, selected.effort, resolveThinking(main)) };
+      }
+      const config = await getConfig();
+      const defaults = window.__okwMobileSubagentApi.choiceFor(config.secondaryModel);
+      const model = defaults.model || main;
+      return { model, thinking: (defaults.model && defaults.effort) || resolveThinking(model) };
     };
     const route = (resource, options) => {
       try {
@@ -57,7 +71,7 @@
       const body = typeof raw === 'string' ? patch(session, raw, selection) : null;
       return nativeFetch.apply(context, body ? [args[0], { ...args[1], body }] : args);
     };
-    window.fetch = function sideChatModelFetch(resource, options) {
+    if (!hasSubagentDefault) window.fetch = function sideChatModelFetch(resource, options) {
       const session = route(resource, options);
       if (!session || !choices.size) return nativeFetch.apply(this, arguments);
       const selection = snapshot(session);
@@ -69,6 +83,7 @@
       try { return send(this, args, session, options?.body, selection); }
       catch (error) { return Promise.reject(error); }
     };
-    window.__okwSideChatModelApi = { load, select, choice, efforts, thinking, models: () => models };
+    window.__okwSideChatModelApi = { load, select, choice, efforts, thinking, models: () => models,
+      hasSubagentDefault, resolvePrompt };
   }
 }

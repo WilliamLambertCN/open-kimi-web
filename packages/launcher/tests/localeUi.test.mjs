@@ -245,7 +245,7 @@ describe('localized usage entry and complete panel', () => {
     expect(ui.doc.querySelector('[data-usage="quality"]').textContent).toBe('Some records are invalid (2)');
     const by = (name) => ui.doc.querySelector(`[data-usage="${name}"]`);
     by('save').click();
-    expect(by('price-status').textContent).toBe('Choose a confirmed model ID first.');
+    expect(by('price-status').textContent).toBe('Choose a model to price first.');
     by('from').value = '';
     by('refresh').click();
     expect(by('status').textContent).toBe('Choose valid times; the end must be after the start.');

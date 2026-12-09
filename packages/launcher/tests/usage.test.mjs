@@ -181,13 +181,13 @@ describe('request model identity', () => {
     const query = { from: 1000, to: 1500, model: null, workspace: null, bucket: 'hour' };
     const data = aggregateUsage(scan, pricing, query);
     expect(data.models.map((model) => [model.id, model.aliases])).toEqual([
-      ['unresolved', ['orphan-alias']],
+      ['alias:orphan-alias', ['orphan-alias']],
       ['model:actual-one', ['alias-a', 'alias-b']],
       ['model:actual-two', ['alias-a']],
       ['model:unresolved', ['named-unresolved']],
     ]);
     expect(data.models.find((model) => model.id === 'model:actual-one').costUsd).toBe(36 / 1_000_000);
-    expect(data.models.find((model) => model.id === 'unresolved').price).toBeNull();
+    expect(data.models.find((model) => model.id === 'alias:orphan-alias').price).toBeNull();
     expect(aggregateUsage(scan, pricing, { ...query, model: 'model:actual-two' }).totals.requests).toBe(1);
     expect(aggregateUsage(scan, pricing, { ...query, model: 'unresolved' }).totals.requests).toBe(1);
     expect(data.modelOptions).toContainEqual({ id: 'model:unresolved', label: 'unresolved', modelId: 'unresolved' });

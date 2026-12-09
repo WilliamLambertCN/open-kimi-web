@@ -309,3 +309,31 @@ html[data-okw-theme='nocturne'] { --okw-usage-panel-bg: #172233; }
   .okw-usage-rates { grid-template-columns: 1fr; }
   .okw-usage-bar-row { grid-template-columns: minmax(70px, 30%) minmax(0, 1fr) auto; gap: 6px; }
 }
+
+.okw-price-menu { cursor: pointer; font-weight: 650; padding-block: 4px; }
+.okw-price-directory { margin-block: 12px; }
+.okw-price-directory-scroll { overflow: auto; max-block-size: 360px; }
+.okw-price-directory-scroll table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.okw-price-directory-scroll th:first-child { width: 33%; }
+.okw-price-directory-scroll th:nth-child(2) { width: 25%; }
+.okw-price-directory-scroll th:last-child { width: 52px; }
+.okw-price-directory-scroll :is(th, td) { overflow-wrap: anywhere; }
+.okw-price-directory-scroll tbody td:last-child { white-space: nowrap; }
+@media (max-width: 640px) {
+  .okw-price-directory-scroll th:last-child { width: 44px; }
+  .okw-price-directory-scroll :is(th, td) { padding-inline: 4px; }
+  .okw-price-directory-scroll button { padding-inline: 4px; }
+}
+.okw-price-directory-scroll caption { text-align: start; padding-block: 8px; }
+.okw-price-directory-scroll :is(th, td) {
+  padding: 6px 8px;
+  text-align: start;
+  border-bottom: 1px solid var(--color-line, #ddd);
+}
+.okw-price-directory-scroll thead { position: sticky; inset-block-start: 0; background: var(--color-surface-raised, Canvas); }
+.okw-price-directory-scroll th[aria-sort] button::after { content: ' ↑' / ''; }
+.okw-price-directory-scroll tbody th { overflow-wrap: anywhere; min-width: 130px; }
+.okw-price-directory-scroll button { min-block-size: 28px; }
+.okw-price-directory-scroll :focus-visible,
+.okw-price-directory-scroll:focus-visible,
+.okw-price-menu:focus-visible { outline: 2px solid var(--color-accent, #526ee8); outline-offset: -2px; }

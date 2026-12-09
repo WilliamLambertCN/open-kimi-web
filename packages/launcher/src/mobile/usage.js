@@ -55,7 +55,7 @@ if (!window.__okwUsageInstalled) {
     control.append(all);
     for (const choice of choices ?? []) {
       const unresolved = choice.id === 'unresolved' && choice.modelId == null;
-      const option = node('option', '', unresolved ? '模型 ID 未确认' : choice.label ?? choice.id, unresolved);
+      const option = node('option', '', window.__okwUsageChoiceLabel(choice), unresolved);
       option.value = choice.id;
       control.append(option);
     }
@@ -188,28 +188,21 @@ if (!window.__okwUsageInstalled) {
   const catalogMatches = () => {
     const query = by('catalog-search').value.trim().toLocaleLowerCase();
     const catalog = pricing?.catalog ?? [];
-    if (query.length < 2 && catalog.length > 200) return { entries: [], total: 0 };
+    const browseOnly = query.length < 2 && catalog.length > 200;
     const matches = catalog.filter((item) => [
       item.name, item.modelId, item.providerName, item.providerId, item.key,
     ].some((part) => String(part ?? '').toLocaleLowerCase().includes(query)));
-    return { entries: matches.slice(0, 200), total: matches.length };
+    return { entries: browseOnly ? [] : matches.slice(0, 200), total: matches.length, directory: matches };
   };
 
-  const catalogResultsText = (query, total, large) => {
-    if (query.length < 2 && large) {
-      return '输入至少 2 个字符查找公开目录；可用供应商、模型名或模型 ID 搜索。';
-    }
-    return total > 200 ? `找到 ${fmt(total)} 项，当前显示前 200 项；继续输入可定位后部模型。`
-      : `找到 ${fmt(total)} 项。`;
-  };
+  const catalogResultsText = (total) => `找到 ${fmt(total)} 项。`;
 
   const fillCatalog = () => {
     const current = by('catalog').value;
     const catalog = by('catalog');
-    const { entries, total } = catalogMatches();
+    const { entries, total, directory } = catalogMatches();
     catalog.replaceChildren();
-    const large = (pricing?.catalog?.length ?? 0) > 200;
-    const empty = node('option', '', large ? '输入至少 2 个字符搜索目录' : '选择目录模型');
+    const empty = node('option', '', '选择目录模型');
     empty.value = '';
     catalog.append(empty);
     const currentItem = (pricing?.catalog ?? []).find((item) => item.key === current);
@@ -220,8 +213,8 @@ if (!window.__okwUsageInstalled) {
       catalog.append(option);
     }
     if (Array.from(catalog.options).some((option) => option.value === current)) catalog.value = current;
-    const query = by('catalog-search').value.trim();
-    bind(by('catalog-results'), catalogResultsText(query, total, large));
+    bind(by('catalog-results'), catalogResultsText(total));
+    window.__okwUsageFillPriceDirectory({ by, choice: directory, node, button, showCatalogRateHint });
     showCatalogRateHint();
   };
   const showCatalogRateHint = () => {
@@ -234,13 +227,9 @@ if (!window.__okwUsageInstalled) {
   const fillEditModels = () => {
     const previous = by('edit-model').value;
     const choices = new Map();
-    const confirmed = (result?.modelOptions ?? [])
-      .filter((item) => typeof item.modelId === 'string' && item.modelId);
-    for (const item of confirmed) {
-      choices.set(item.modelId, { id: item.modelId, label: item.modelId, modelId: item.modelId });
-    }
+    window.__okwUsageAddPriceTargets(choices, result?.modelOptions ?? []);
     for (const modelId of Object.keys(pricing?.mappings ?? {})) {
-      choices.set(modelId, { id: modelId, label: modelId, modelId });
+      if (!choices.has(modelId)) choices.set(modelId, { id: modelId, label: modelId });
     }
     const query = by('edit-model-search').value.trim().toLocaleLowerCase();
     const all = [...choices.values()].sort((left, right) => left.id.localeCompare(right.id));
@@ -292,7 +281,7 @@ if (!window.__okwUsageInstalled) {
   };
 
   const mappingPayload = (model, remove) => {
-    if (!model) throw new Error('请先选择已确认的真实模型 ID。');
+    if (!model) throw new Error('请先选择要定价的模型。');
     if (remove) return { model, remove: true };
     const rates = manualRates();
     const catalogKey = by('catalog').value || null;
@@ -479,7 +468,8 @@ if (!window.__okwUsageInstalled) {
         if (item.disabled || item.tabIndex < 0) return false;
         let ancestor = item;
         while (ancestor && ancestor !== panel) {
-          if (ancestor.hidden) return false;
+          if (ancestor.hidden || ancestor.tagName === 'DETAILS' && ancestor.open === false &&
+            !ancestor.firstElementChild?.contains(item)) return false;
           ancestor = ancestor.parentElement;
         }
         return true;

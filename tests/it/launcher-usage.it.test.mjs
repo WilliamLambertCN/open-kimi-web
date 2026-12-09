@@ -339,10 +339,48 @@ describe('launcher identity confidence', () => {
       const data = await (await request(launcher.url, path)).json();
       expect(data.totals.requests).toBe(4);
       expect(data.quality).toMatchObject({ unresolvedModels: 3, badLines: 1, oversizedLines: 1 });
-      expect(data.models.find((model) => model.id === 'unresolved').aliases).toEqual(['alias']);
+      expect(data.models.find((model) => model.id === 'alias:alias').aliases).toEqual(['alias']);
       const filtered = await (await request(launcher.url, `${path}&model=model%3A${longId}`)).json();
       expect(filtered.totals).toMatchObject({ requests: 1, input: 4, output: 4 });
       expect(filtered.models[0].modelId).toBe(longId);
+    } finally {
+      await launcher.close();
+    }
+  });
+
+});
+
+describe('historical alias pricing', () => {
+  it('groups matching historical alias names and persists separate price overrides', async () => {
+    const home = join(root, 'alias-home');
+    await writeWire(home, 'workspace', 'session', 'main', [
+      usage(1000, 'supplier-a/example-model', 2, 1),
+      usage(1001, 'supplier-b/example-model', 3, 1),
+      usage(1002, 'supplier-a/example-model-fast', 4, 1),
+      ...tracked(1004, 'supplier-a/example-model', 5, 1, { modelId: 'example-model' }),
+    ]);
+    const launcher = await launch({ usageHome: home, usageStorageDir: join(root, 'alias-pricing') });
+    const path = '/__open-kimi-mobile/usage?from=1000&to=2000&bucket=hour';
+    try {
+      const data = await (await request(launcher.url, path)).json();
+      expect(data.totals).toMatchObject({ requests: 4, totalTokens: 18 });
+      expect(data.models).toMatchObject([
+        { id: 'alias:example-model', model: 'example-model', modelId: null, identitySource: 'alias-name',
+          aliases: ['supplier-a/example-model', 'supplier-b/example-model'], requests: 2,
+          totalTokens: 7, price: null, costUsd: null, suggestion: null },
+        { id: 'model:example-model', modelId: 'example-model', requests: 1 },
+        { id: 'alias:example-model-fast', modelId: null, requests: 1 },
+      ]);
+      const filtered = await (await request(launcher.url, `${path}&model=alias%3Aexample-model`)).json();
+      expect(filtered.totals).toMatchObject({ requests: 2, unpricedTokens: 7, costUsd: null });
+      const save = await request(launcher.url, '/__open-kimi-mobile/usage/pricing', 'PUT', {
+        model: 'alias:example-model', rates: { input: 2, output: 1 },
+      });
+      expect(save.status).toBe(200);
+      const reread = await (await request(launcher.url, path)).json();
+      expect(reread.models[0].costUsd).toBeCloseTo(12 / 1e6);
+      expect(reread.models[1].price).toBeNull();
+      expect(reread.models[2].price).toMatchObject({ baseModelId: 'example-model', multiplier: 2.5 });
     } finally {
       await launcher.close();
     }
@@ -360,7 +398,7 @@ describe('launcher identity confidence', () => {
     try {
       const data = await (await request(launcher.url,
         '/__open-kimi-mobile/usage?from=1000&to=2000&bucket=hour')).json();
-      expect(data.models.map((model) => model.id)).toEqual(['unresolved', 'model:compaction-id']);
+      expect(data.models.map((model) => model.id)).toEqual(['alias:alias', 'model:compaction-id']);
       expect(data.quality.unresolvedModels).toBe(1);
     } finally {
       await launcher.close();

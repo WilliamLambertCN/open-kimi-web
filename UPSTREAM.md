@@ -4,6 +4,23 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Side chat default, usage alias pricing and bundle fail-fast (2.9.1-r2)
+
+On exact `2.8.0` and `2.8.1` web bundles, when the official side-chat prompt send path matches uniquely, new and
+unselected side chats resolve the session owner's `secondaryModel` config via `deviceApi(...).getConfig()` and fall
+back to the main model only when no secondary default is configured. Explicit per-chat selection remains isolated to
+the active side chat. Unmatched bundle versions retain their original behavior.
+
+Usage statistics group unconfirmed model-ID records by stripped alias name (`alias:<name>`) without merging into
+confirmed model IDs, support per-alias price overrides, apply default `-fast` (2.5x) and `-healthcare` (1x,
+including tiers) multipliers when no custom override is set, and provide a collapsible public price catalog table.
+
+Official bundle staging checks both `package/web-dist` and `package/dist-web` plus `package/LICENSE`, and stops
+without falling back to the mirror when a valid tarball lacks required bundle structure or files. Cold-cache download
+and staging were checked against the real `@moonshot-ai/kimi-code@2.9.1` npm tarball; side-chat default and usage
+alias pricing were verified with unit and launcher integration suites rather than a live browser run in this release.
+General compatibility baseline remains `2.8.0`.
+
 ## Kimi Code 2.9 web startup (2.9.1-r1)
 
 The official 2.9.0 and 2.9.1 npm packages moved the web root from `dist-web` to `web-dist`.
@@ -28,7 +45,7 @@ are not enabled on 2.9 by this change.
   Exact npm runtime checks are summarized below and in `liveTestedServerVersions`; they are not a full protocol guarantee.
   Missing-install preparation and metadata-failure UI fallback select exact `2.8.0`.
   Existing usable CLIs are reused. This adaptation does not upgrade user CLIs, restart production services or change networking.
-- Open Kimi Web `2.8.0-r4` retains this baseline. See [the Release page][current-release] for publication status and downloads.
+- Open Kimi Web `2.9.1-r2` retains this baseline. See [the Release page][current-release] for publication status and downloads.
   Exact 2.7.2 and 2.8.0 use paginated v1 session listings, native archive deletion and native streaming.
   Managed web restart must not treat a session inventory as permission to stop either backend.
   Request metric values, formulas and accessible labels are unchanged, with no native hover tooltip.
@@ -1084,7 +1101,10 @@ Durable `llm.request` records carry the model ID sent to the upstream API in `mo
 their `provider` field is a protocol, not a historical billing channel. Statistics
 associate compatible request and usage records within each agent wire, accepting
 only an unambiguous model ID. Missing or conflicting identities remain unresolved
-and unpriced, with their token counts preserved. Aliases are display metadata only.
+and unpriced, with their token counts preserved. Unconfirmed records are displayed in separate alias-name groups:
+matching names after a single supplier prefix can share a row without merging with confirmed IDs. Cost is an estimate.
+Open Model prices to browse the public catalog model-first or supplier-first, and to save separate overrides for alias groups.
+Without an explicit price, `-fast` uses 2.5 times the base rates and `-healthcare` uses the base rates, including tiers.
 The existing session and transcript APIs do not preserve equivalent history
 detail, so full statistics require the known local managed backend data directory.
 External `--target` mode must not silently read a different local data source.
@@ -1134,7 +1154,7 @@ but the full artifacts were not recaptured, so these snapshots do not claim
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
 [release241r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r2
 [release241r3]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r3
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.8.0-r4
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r2
 [official-252-changelog]:
   https://github.com/MoonshotAI/kimi-code/blob/1c142a007c10e881602690def96057c23a2baa12/apps/kimi-code/CHANGELOG.md
 [official-231-release]: https://github.com/MoonshotAI/kimi-code/releases/tag/%40moonshot-ai/kimi-code%402.3.1
