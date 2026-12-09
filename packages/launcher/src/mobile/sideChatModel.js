@@ -119,7 +119,7 @@
       const target = identity.identity(sc);
       const selected = target ? api.choice(target.session, target.agent) : { model: '' };
       const model = api.models().find((item) => item.id === selected.model);
-      const label = selected.model ? model?.label || selected.model : view.copy().follow;
+      const label = model?.label || selected.model || (selected.model === null ? view.copy().main : view.copy().follow);
       view.text(trigger, label + ' ⌄'); trigger.disabled = !target;
       const title = !target ? view.copy().identityLost : `${view.copy().title}: ${label}`;
       view.attr(trigger, 'title', title); view.attr(trigger, 'aria-label', title);

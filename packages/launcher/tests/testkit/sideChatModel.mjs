@@ -22,11 +22,12 @@ export const deferred = () => {
   const promise = new Promise((done) => { resolve = done; });
   return { resolve, promise };
 };
-export function setup({ native, display = true } = {}) {
+export function setup({ native, display = true, subagentDefault = false } = {}) {
   vi.useFakeTimers();
   const frame = document.createElement('iframe'); document.body.append(frame); frames.push(frame);
   const view = frame.contentWindow;
   const doc = view.document;
+  if (subagentDefault) doc.head.innerHTML = '<meta name="okw-sidechat-subagent-default" content="1">';
   let config = { models, secondary_model: { defaultModel: 'plain' } };
   const fetch = native ?? vi.fn(async (resource) => {
     const path = String(resource instanceof Request ? resource.url : resource);

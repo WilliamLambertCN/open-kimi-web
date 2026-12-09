@@ -85,9 +85,14 @@ export function patchRuntimeTitle(source) {
   return { count, text };
 }
 
+const TAR_MAX_BUFFER = 16 * 1024 * 1024;
+const BUNDLE_PACKAGE_DIRS = ['package/web-dist', 'package/dist-web'];
+
+class BundleLayoutError extends Error {}
+
 function runCommand(command, args, cwd) {
   return new Promise((resolve, reject) => {
-    execFile(command, args, { windowsHide: true, cwd }, (err, stdout, stderr) => {
+    execFile(command, args, { windowsHide: true, cwd, maxBuffer: TAR_MAX_BUFFER }, (err, stdout, stderr) => {
       if (err) reject(new Error(`${command} ${args[0]} failed: ${String(stderr || err.message).trim()}`));
       else resolve(stdout);
     });
@@ -117,16 +122,25 @@ export function curlDownload(url, destFile) {
   ]);
 }
 
+function normalizeTarEntry(entry) {
+  return entry.trim().replace(/^\.\//, '').replace(/\/+$/, '');
+}
+
 // Extracts `bundle.tgz` (staged inside destDir) into destDir. Runs with cwd +
 // relative names so Windows drive letters never reach tar (GNU tar parses
 // `C:` as a remote hostname).
 async function extractTarball(destDir) {
   const listing = await runCommand('tar', ['-tzf', 'bundle.tgz'], destDir);
-  const entries = new Set(listing.split(/\r?\n/));
-  const webPath = ['package/web-dist', 'package/dist-web'].find((path) => entries.has(`${path}/index.html`));
-  if (!webPath) throw new Error('npm package has no web entry in package/web-dist or package/dist-web');
+  const entries = new Set(listing.split(/\r?\n/).map(normalizeTarEntry).filter(Boolean));
+  const webPath = BUNDLE_PACKAGE_DIRS.find((path) => entries.has(`${path}/index.html`));
+  if (!webPath) {
+    throw new BundleLayoutError(`npm package has no web entry in ${BUNDLE_PACKAGE_DIRS.join(' or ')}`);
+  }
+  if (!entries.has('package/LICENSE')) {
+    throw new BundleLayoutError('npm package is missing package/LICENSE');
+  }
   await runCommand('tar', ['-xzf', 'bundle.tgz', '-C', '.', webPath, 'package/LICENSE'], destDir);
-  return join(destDir, webPath);
+  return join(destDir, ...webPath.split('/'));
 }
 
 async function patchJsAssets(webDir) {
@@ -179,29 +193,36 @@ async function sha512Integrity(file) {
   return `sha512-${createHash('sha512').update(await readFile(file)).digest('base64')}`;
 }
 
+async function tryBundleSource({ url, version, staging, downloadImpl, fetchImpl, log, warn }) {
+  const tarball = join(staging, 'bundle.tgz');
+  await rm(join(staging, 'package'), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await rm(tarball, { force: true, maxRetries: 5, retryDelay: 100 });
+  const integrity = await expectedIntegrity(url.replace(/\/-\/[^/]+$/, ''), version, fetchImpl);
+  if (integrity === null) {
+    warn(`official web UI: tarball integrity metadata unavailable for ${url} — downloading unverified`);
+  }
+  log(`official web UI: downloading ${url}`);
+  await downloadImpl(url, tarball);
+  if (integrity !== null && (await sha512Integrity(tarball)) !== integrity) {
+    throw new Error('downloaded tarball does not match the registry sha512 integrity');
+  }
+  const extracted = await extractTarball(staging);
+  await cp(join(staging, 'package', 'LICENSE'), join(extracted, 'LICENSE'));
+  if (!(await isBundleComplete(extracted))) {
+    throw new BundleLayoutError('downloaded bundle is missing required files or assets');
+  }
+  return extracted;
+}
+
 async function downloadAndExtract({ version, urls, staging, downloadImpl, fetchImpl, log, warn }) {
   const failures = [];
   for (const url of urls) {
-    const tarball = join(staging, 'bundle.tgz');
     try {
-      await rm(join(staging, 'package'), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-      await rm(tarball, { force: true, maxRetries: 5, retryDelay: 100 });
-      const integrity = await expectedIntegrity(url.replace(/\/-\/[^/]+$/, ''), version, fetchImpl);
-      if (integrity === null) {
-        warn(`official web UI: tarball integrity metadata unavailable for ${url} — downloading unverified`);
-      }
-      log(`official web UI: downloading ${url}`);
-      await downloadImpl(url, tarball);
-      if (integrity !== null && (await sha512Integrity(tarball)) !== integrity) {
-        throw new Error('downloaded tarball does not match the registry sha512 integrity');
-      }
-      const extracted = await extractTarball(staging);
-      await cp(join(staging, 'package', 'LICENSE'), join(extracted, 'LICENSE'));
-      if (!(await isBundleComplete(extracted))) {
-        throw new Error('downloaded bundle is missing required files or assets');
-      }
-      return extracted;
+      return await tryBundleSource({ url, version, staging, downloadImpl, fetchImpl, log, warn });
     } catch (err) {
+      if (err instanceof BundleLayoutError) {
+        throw new Error(`${url}: ${err.message}`, { cause: err });
+      }
       failures.push(`${url}: ${err?.message ?? String(err)}`);
     }
   }

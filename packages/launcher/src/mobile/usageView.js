@@ -6,6 +6,14 @@
     return node;
   });
   window.__okwUsageBind ??= bind;
+  window.__okwUsageChoiceLabel = ({ label, id, identitySource }) => identitySource === 'alias-name'
+    ? `${label} · ${text('按别名归组')}` : label ?? id;
+  window.__okwUsageAddPriceTargets = (choices, items) => {
+    for (const item of items) {
+      const id = item.modelId ?? (item.identitySource === 'alias-name' ? item.id : null);
+      if (id) choices.set(id, { ...item, id });
+    }
+  };
   const entryAnchors = '.side-footer, .sheet-body > .actions, .sheet-body > .view-tabs';
   const entryNodes = `${entryAnchors}, .okw-usage-entry, .okw-usage-mobile-entry`;
 
@@ -170,12 +178,102 @@
     return content;
   };
 
+  const catalogOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const catalogState = new WeakMap();
+  const sortCatalog = (entries, supplierFirst) => entries.toSorted((a, b) => {
+    const model = catalogOrder.compare(a.modelId, b.modelId);
+    const supplier = catalogOrder.compare(a.providerName, b.providerName);
+    return (supplierFirst ? supplier || model : model || supplier) || catalogOrder.compare(a.key, b.key);
+  });
+
+  function buildCatalogTable(node, button) {
+    const host = mark(node('div', 'okw-price-directory'), 'price-directory');
+    const scroll = node('div', 'okw-price-directory-scroll');
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-labelledby', 'okw-price-directory-title');
+    const table = node('table');
+    const caption = node('caption', '', '公开模型价格目录');
+    caption.id = 'okw-price-directory-title';
+    const head = node('thead');
+    const headings = node('tr');
+    const body = node('tbody');
+    const state = { body, entries: [], limit: 50, supplierFirst: false, headers: [] };
+    catalogState.set(host, state);
+    for (const [index, label] of ['模型', '供应商', '四类单价', '选择目录模型'].entries()) {
+      const th = node('th');
+      th.scope = 'col';
+      if (index < 2) {
+        state.headers.push(th);
+        th.append(button('', label, () => {
+          state.supplierFirst = index === 1;
+          renderCatalogTable(host);
+        }));
+      } else bind(th, label);
+      headings.append(th);
+    }
+    state.more = button('okw-usage-more', '继续显示模型', () => {
+      state.limit += 50;
+      renderCatalogTable(host);
+    });
+    head.append(headings);
+    table.append(caption, head, body);
+    scroll.append(table);
+    host.append(scroll, state.more);
+    return host;
+  }
+
+  function renderCatalogTable(host) {
+    const state = catalogState.get(host);
+    const sorted = sortCatalog(state.entries, state.supplierFirst);
+    state.headers.forEach((header, index) => {
+      if (index === Number(state.supplierFirst)) header.setAttribute('aria-sort', 'ascending');
+      else header.removeAttribute('aria-sort');
+    });
+    state.body.replaceChildren(...sorted.slice(0, state.limit).map(state.rowFor));
+    state.more.hidden = state.limit >= sorted.length;
+  }
+
+  window.__okwUsageFillPriceDirectory = ({ by, choice, node, button, showCatalogRateHint }) => {
+    const host = by('price-directory');
+    const state = catalogState.get(host);
+    state.entries = choice ?? [];
+    const choose = (item) => {
+      const target = by('edit-model');
+      if (!target.value) {
+        target.append(Object.assign(node('option', '', item.modelId, false), { value: item.modelId }));
+        target.value = item.modelId;
+      }
+      const select = by('catalog');
+      if (!Array.from(select.options).some((option) => option.value === item.key)) {
+        const option = node('option', '', `${item.modelId} · ${item.providerName}`, false);
+        option.value = item.key;
+        select.append(option);
+      }
+      select.value = item.key;
+      showCatalogRateHint();
+      by('save').focus();
+    };
+    state.limit = 50;
+    state.rowFor = (item) => {
+      const row = node('tr');
+      const model = node('th', '', item.modelId, false);
+      model.scope = 'row';
+      const price = ['input', 'cacheRead', 'cacheWrite', 'output'].map((key) => item.rates?.[key] ?? '—').join(' / ');
+      row.append(model, node('td', '', item.providerName, false), node('td', '', price),
+        node('td'));
+      row.children[3].append(button('', '选用', () => choose(item)));
+      return row;
+    };
+    renderCatalogTable(host);
+  };
+
   const buildPricing = ({ node, button, by, showMapping, fillCatalog, fillEditModels,
     showCatalogRateHint, saveMapping, refreshCatalog, confirmSuggestions, showMoreSuggestions }) => {
-    const edit = node('section', 'okw-usage-section okw-usage-pricing');
-    edit.append(node('h3', '', '价格与模型 ID 映射'), node('p', 'okw-usage-muted',
-      '按真实模型 ID 保存映射，别名仅辅助展示。当前目录单价估算 API 等值费用；历史渠道可能不同。' +
-      '目录未包含的缓存 TTL、特殊模态等计费差异不计入估算。'));
+    const edit = node('details', 'okw-usage-section okw-usage-pricing');
+    edit.append(node('summary', 'okw-price-menu', '模型价格'), node('p', 'okw-usage-muted',
+      '目录价用于估算，不是实际账单。未确认 ID 的历史用量按别名估算，单独保存价格。' +
+      '没有单独设置时，-fast 按基础款的 2.5 倍，-healthcare 按基础款价格。'));
     edit.append(mark(node('p', 'okw-usage-legacy-warning'), 'legacy-warning'));
     const suggestions = mark(node('div', 'okw-usage-suggestions'), 'suggestions');
     suggestions.hidden = true;
@@ -203,9 +301,9 @@
     search.addEventListener('input', fillCatalog);
     const catalog = mark(node('select'), 'catalog');
     catalog.addEventListener('change', showCatalogRateHint);
-    editor.append(field(node, '搜索历史模型 ID', editSearch), field(node, '历史模型 ID', editModel),
+    editor.append(field(node, '搜索模型', editSearch), field(node, '要定价的模型', editModel),
       field(node, '搜索价格目录', search), field(node, '映射至目录模型', catalog));
-    edit.append(editor, mark(node('p', 'okw-usage-muted'), 'catalog-results'),
+    edit.append(editor, buildCatalogTable(node, button), mark(node('p', 'okw-usage-muted'), 'catalog-results'),
       mark(node('p', 'okw-usage-muted'), 'catalog-rate'));
     const rates = node('div', 'okw-usage-rates');
     for (const [key, label] of [
@@ -231,6 +329,14 @@
     return edit;
   };
 
+  function priceSource(model) {
+    const price = model.price;
+    if (!price) return model.modelId == null ? '按别名归组，未确认 ID' : '未映射';
+    const source = price.source === 'manual' ? text('手动单价') : price.source;
+    const rule = price.baseModelId ? `${price.baseModelId} × ${price.multiplier}` : source;
+    return price.estimatedFromAlias ? `${text('按别名估算')} · ${rule}` : rule;
+  }
+
   window.__okwUsageRenderTable = (body, empty, models, { node, fmt, rate, usd, tokenKeys, tokenLabels }) => {
     body.replaceChildren();
     for (const model of models) {
@@ -238,13 +344,12 @@
       const prices = tokenKeys.map((key) => model.price?.rates?.[key] ?? '—').join(' / ');
       const cost = model.costUsd == null ? '未定价'
         : `${usd(model.costUsd)}${model.costComplete ? '' : ' · 已知部分'}`;
-      const source = model.modelId == null ? '模型 ID 未确认'
-        : model.price?.source === 'manual' ? '手动单价' : model.price?.source ?? '未映射';
-      const values = [model.modelId == null ? '模型 ID 未确认' : model.model, ...tokenKeys.map((key) => fmt(model[key])),
+      const source = priceSource(model);
+      const values = [model.model, ...tokenKeys.map((key) => fmt(model[key])),
         fmt(model.totalTokens), rate(model.cacheHitRate), source, prices, cost];
       const labels = ['模型', ...tokenLabels, '总 token', '命中率', '单价来源', '四类单价', '费用小计'];
       values.forEach((value, index) => {
-        const cell = node(index === 0 ? 'th' : 'td', '', value, index !== 0 || model.modelId == null);
+        const cell = node(index === 0 ? 'th' : 'td', '', value, index !== 0 || model.id === 'unresolved');
         bind(cell, labels[index], 'data-label');
         if (index === 0) {
           cell.scope = 'row';

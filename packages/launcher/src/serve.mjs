@@ -96,6 +96,7 @@ async function serveFrontendFiles(req, res, context) {
   if (await serveMetricsAssets(req, res, context)) return true;
   const transformHtml = officialPresentation ? (html) => addMobilePresentation(metricsHtml(html, metrics), {
     officialWebVersion, requestMetricsState: metrics.state, poolFileEdit: poolFileCapability(context),
+    hasSubagentDefault: metrics.hasSubagentDefault,
   }) : undefined;
   return serveStatic(publicDir, req, res, transformHtml);
 }

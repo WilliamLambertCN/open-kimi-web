@@ -52,6 +52,7 @@ class Element {
   replaceChildren(...items) { this.children = []; this.append(...items); }
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return this.attributes[name]; }
+  removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(type, callback) { (this.listeners[type] ??= []).push(callback); }
   dispatch(type) {
     for (const callback of this.listeners[type] ?? []) callback({ target: this, currentTarget: this });
@@ -84,7 +85,6 @@ class Element {
 
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 }
-
 const summary = (model = 'custom-long-model-name') => ({
   input: 400, cacheRead: 600, cacheWrite: 100, output: 200,
   totalInput: 1100, totalTokens: 1300, requests: 2,

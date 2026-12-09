@@ -5,8 +5,11 @@
     if (node.getAttribute(name) !== String(value)) node.setAttribute(name, String(value));
   };
   const button = (className = '') => { const node = el('button', className); node.type = 'button'; return node; };
+  const subagent = () => window.__okwSideChatModelApi.hasSubagentDefault;
   const copy = () => window.__okwLocale?.current() === 'zh' ? {
-    title: '侧聊模型', follow: '跟随主模型', description: '只用于此侧聊；刷新页面后恢复跟随主模型。',
+    title: '侧聊模型', follow: subagent() ? '跟随子代理模型' : '跟随主模型', main: '跟随主模型', mainHint: '始终使用主聊天当前的模型。',
+    description: subagent() ? '默认使用子代理模型；未设置时使用主模型。手动选择仅对当前侧聊生效，刷新后恢复默认。' :
+      '只用于此侧聊；刷新页面后恢复跟随主模型。',
     search: '搜索模型或供应商…', all: '全部', provider: '供应商', unknown: '未提供供应商',
     effort: '思考档位', auto: '跟随兼容档位', hint: '沿用主模型的兼容档位；不支持时自动开启或关闭思考。',
     apply: '使用', cancel: '取消', retry: '重试', loading: '正在加载…', empty: '没有匹配的模型',
@@ -17,8 +20,10 @@
     effortUnsupported: '所选思考档位不受支持，请重新选择。',
     efforts: { off: '关闭', on: '开启', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高' },
   } : {
-    title: 'Side chat model', follow: 'Follow main model',
-    description: 'Only for this side chat; reload to follow the main model.',
+    title: 'Side chat model', follow: subagent() ? 'Follow subagent model' : 'Follow main model',
+    main: 'Follow main model', mainHint: 'Always use the current model from the main chat.',
+    description: subagent() ? 'Uses the subagent model, or the main model if none is set. Reload to clear a manual choice.' :
+      'Only for this side chat; reload to follow the main model.',
     search: 'Search models or providers…', all: 'All', provider: 'Provider', unknown: 'Provider unavailable',
     effort: 'Thinking effort', auto: 'Auto',
     hint: 'Uses the main effort when supported; otherwise turns thinking on or off.',
@@ -54,13 +59,14 @@
     return { dialog, title, description, search, chips, list, empty, effortLabel, effort, hint, status, cancel, retry, apply };
   };
   const row = (model, selected, index, choose) => {
-    const item = el('div', 'model-row'); item.id = `okw-sidechat-option-${index}`; item.dataset.model = model.id;
+    const item = el('div', 'model-row'); item.id = `okw-sidechat-option-${index}`;
+    if (model.id !== null) item.dataset.model = model.id;
     attr(item, 'role', 'option'); attr(item, 'aria-selected', model.id === selected);
     item.classList.toggle('is-current', model.id === selected);
     const main = el('span', 'model-main');
     const name = el('span', 'model-name'); text(name, model.label);
     const meta = el('span', 'model-meta');
-    text(meta, model.id ? `${model.provider || copy().unknown} · ${model.id}` : copy().description);
+    text(meta, model.hint ?? `${model.provider || copy().unknown} · ${model.id}`);
     main.append(name, meta);
     const check = el('span', 'model-check'); text(check, model.id === selected ? '✓' : ''); attr(check, 'aria-hidden', true);
     item.append(main, check); item.title = `${model.label}\n${meta.textContent}`;
@@ -78,7 +84,11 @@
     const query = state.ui.search.value.trim().toLowerCase();
     const items = state.models.filter((model) => (!state.provider || model.provider === state.provider) &&
       `${model.id} ${model.label} ${model.provider}`.toLowerCase().includes(query));
-    return !query && !state.provider ? [{ id: '', label: copy().follow }, ...items] : items;
+    if (query || state.provider) return items;
+    const words = copy();
+    const defaults = [{ id: '', label: words.follow, hint: words.description }];
+    if (subagent()) defaults.push({ id: null, label: words.main, hint: words.mainHint });
+    return [...defaults, ...items];
   };
   const renderModels = (state, choose, provider) => {
     const { ui } = state;

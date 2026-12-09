@@ -84,8 +84,8 @@ function finish(summary) {
 
 function publicPrice(price) {
   if (price === null) return null;
-  const { catalogKey, provider, modelId, source, rates, custom } = price;
-  return { catalogKey, provider, modelId, source, rates, custom };
+  const { catalogKey, provider, modelId, source, rates, custom, baseModelId, multiplier, estimatedFromAlias } = price;
+  return { catalogKey, provider, modelId, source, rates, custom, baseModelId, multiplier, estimatedFromAlias };
 }
 
 function publicSuggestion(suggestion) {
@@ -100,16 +100,25 @@ function publicSuggestion(suggestion) {
   };
 }
 
-function matchesQuery(record, query) {
-  return record.time >= query.from && record.time < query.to &&
-    (query.model === null || identityOf(record).id === query.model) &&
+function matchesQuery(record, identity, query) {
+  const modelMatches = query.model === null || query.model === identity.id ||
+    (query.model === 'unresolved' && identity.modelId === null);
+  return record.time >= query.from && record.time < query.to && modelMatches &&
     (query.workspace === null || record.workspace === query.workspace);
 }
 
 function identityOf(record) {
-  return record.modelId === null
-    ? { id: 'unresolved', model: '模型 ID 未确认', modelId: null }
-    : { id: `model:${record.modelId}`, model: record.modelId, modelId: record.modelId };
+  if (record.modelId !== null) {
+    return { id: `model:${record.modelId}`, model: record.modelId, modelId: record.modelId };
+  }
+  const qualified = /^[\w.-]+\/([\w.-]+)$/.exec(record.alias);
+  const name = qualified?.[1] ?? record.alias;
+  return { id: `alias:${name}`, model: name, modelId: null, identitySource: 'alias-name' };
+}
+
+function modelOption(identity) {
+  const { id, model: label, modelId, identitySource } = identity;
+  return { id, label, modelId, ...(identitySource && { identitySource }) };
 }
 
 function modelGroup(identity, price, suggestion) {
@@ -131,9 +140,12 @@ export function aggregateUsage(scan, pricing, query) {
   const totals = emptySummary();
   const prices = new Map();
   const suggestions = new Map();
-  const priceFor = (modelId) => {
-    if (!prices.has(modelId)) prices.set(modelId, resolvedPrice(modelId, pricing));
-    return prices.get(modelId);
+  const priceFor = (identity) => {
+    if (!prices.has(identity.id)) {
+      const price = resolvedPrice(identity.modelId ?? identity.model, pricing, identity.modelId === null);
+      prices.set(identity.id, price && identity.modelId === null ? { ...price, estimatedFromAlias: true } : price);
+    }
+    return prices.get(identity.id);
   };
   const suggestionFor = (modelId) => {
     if (!suggestions.has(modelId)) suggestions.set(modelId, suggestedPrice(modelId, pricing));
@@ -147,19 +159,17 @@ export function aggregateUsage(scan, pricing, query) {
   }
   for (const record of scan.facts) {
     const identity = identityOf(record);
-    modelOptions.set(identity.id, {
-      id: identity.id, label: identity.model, modelId: identity.modelId,
-    });
-    if (!matchesQuery(record, query)) continue;
+    modelOptions.set(identity.id, modelOption(identity));
+    if (!matchesQuery(record, identity, query)) continue;
     let group = models.get(identity.id);
     if (group === undefined) {
-      group = modelGroup(identity, priceFor(identity.modelId), suggestionFor(identity.modelId));
+      group = modelGroup(identity, priceFor(identity), suggestionFor(identity.modelId));
       models.set(identity.id, group);
     }
     group.aliases.add(record.alias);
     const time = Math.floor(record.time / step) * step;
     const bucket = buckets.get(time);
-    const price = priceFor(record.modelId);
+    const price = priceFor(identity);
     const cost = costForRecord(record, price);
     add(totals, record, cost);
     add(group, record, cost);

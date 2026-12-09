@@ -50,6 +50,14 @@
     ['保存设置', 'Save settings'], ['恢复目录价格', 'Restore catalog prices'], ['移除映射', 'Remove mapping'],
     ['刷新价格目录', 'Refresh price catalog'], ['价格目录尚未载入。', 'Price catalog not loaded yet.'],
     ['未定价', 'Unpriced'], ['模型 ID 未确认', 'Unconfirmed model ID'], ['手动单价', 'Manual prices'], ['未映射', 'Unmapped'],
+    ['按别名归组', 'Grouped by alias'], ['按别名归组，未确认 ID', 'Grouped by alias; ID unconfirmed'],
+    ['模型价格', 'Model prices'], ['公开模型价格目录', 'Public model price catalog'], ['选用', 'Select'],
+    ['供应商', 'Provider'], ['按别名估算', 'Estimated from alias'], ['请先选择要定价的模型。', 'Choose a model to price first.'],
+    ['要定价的模型', 'Model to price'],
+    ['目录价用于估算，不是实际账单。未确认 ID 的历史用量按别名估算，单独保存价格。' +
+      '没有单独设置时，-fast 按基础款的 2.5 倍，-healthcare 按基础款价格。',
+    'Catalog prices are estimates, not actual bills. Unconfirmed IDs are estimated by alias with separate overrides. ' +
+      'Without a custom price, -fast uses 2.5x base rates and -healthcare uses base rates.'],
     ['本机已保存的 CLI、Web 与子 agent 用量', 'Locally saved CLI, Web and subagent usage'], ['关闭 ×', 'Close ×'],
     ['口径：按 Kimi 已记录的数据计算。缓存未上报可能记为 0；失败或中断且未落盘的请求不计入。' +
       'API 等值费用按当前单价估算，非实际账单。',

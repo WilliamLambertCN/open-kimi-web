@@ -202,7 +202,7 @@ function hasNativeSideChatScroll(version) {
   return patch > 0 || prerelease === undefined;
 }
 
-export function addMobilePresentation(html, { officialWebVersion, requestMetricsState, poolFileEdit } = {}) {
+export function addMobilePresentation(html, { officialWebVersion, requestMetricsState, poolFileEdit, hasSubagentDefault } = {}) {
   const conversation = ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(officialWebVersion);
   const excluded = new Set([conversation ? 'mobileConversationTocMetadata.js' : 'conversationMetadata.js']);
   if (hasNativeSideChatScroll(officialWebVersion)) excluded.add('sideChatScroll.js');
@@ -212,7 +212,8 @@ export function addMobilePresentation(html, { officialWebVersion, requestMetrics
   const metricsMeta = ['active', 'incompatible-bundle', 'unavailable-bundle'].includes(requestMetricsState)
     ? `<meta name="open-kimi-web-request-metrics" content="${requestMetricsState}">\n` : '';
   const poolMeta = poolFileEdit ? '<meta name="okw-pool-file-edit" content="1">\n' : '';
-  const metadata = `<meta name="open-kimi-web-version" content="${APP_VERSION}">\n` + metricsMeta + poolMeta;
+  const sideMeta = hasSubagentDefault ? '<meta name="okw-sidechat-subagent-default" content="1">\n' : '';
+  const metadata = `<meta name="open-kimi-web-version" content="${APP_VERSION}">\n` + metricsMeta + poolMeta + sideMeta;
   const scripts = metadata + scriptNames.map((name) => `<script src="${PREFIX}${name}"></script>`).join('\n') + '\n';
   const original = html.replace(/<link\b(?=[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'])[^>]*>\s*/gi, '');
   const moduleTag = /<script\b[^>]*\btype\s*=\s*["']module["'][^>]*>/i;

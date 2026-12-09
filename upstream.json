@@ -7,7 +7,7 @@
     "commit": "46d9085f37c1b145ccfc82a24387e26aa940e94f",
     "cliVersion": "2.8.0",
     "commitEvidence": "official release tag @moonshot-ai/kimi-code@2.8.0",
-    "status": "2.8.0 compatibility baseline retained for 2.8.0-r4",
+    "status": "2.8.0 compatibility baseline retained for 2.9.1-r2",
     "evidence": "UPSTREAM.md#kimi-code-280-adaptation"
   },
   "minimumServerVersion": "0.43.1",
