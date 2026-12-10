@@ -363,6 +363,14 @@ async function assertPwaAssets(pkgDir, publicDir, target) {
   } finally { await launcher.close(); }
 }
 
+async function assertPackagedWeb(base, html, log) {
+  if (!log.includes('web UI: official 2.9.1 (packaged)') || !html.includes('<title>open Kimi-Code web</title>')) {
+    throw new Error('installed launcher did not serve its packaged official Web from an empty cache');
+  }
+  const entry = html.match(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/)?.[1];
+  if (!entry || !(await (await waitFor(new URL(entry, base))).text()).length) throw new Error('packaged entry missing');
+}
+
 async function main() {
   const scratch = mkdtempSync(join(tmpdir(), 'pack-smoke-'));
   const target = await startFakeTarget();
@@ -436,11 +444,7 @@ async function main() {
     }
     const api = await (await waitFor(`${base}/api/v1/healthz`)).json();
     if (api.from !== 'fake-target') throw new Error(`proxy broken: ${JSON.stringify(api)}`);
-    if (!log.includes('web UI: official 2.9.1 (packaged)') || !html.includes('<title>open Kimi-Code web</title>')) {
-      throw new Error('installed launcher did not serve its packaged official Web from an empty cache');
-    }
-    const entry = html.match(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/)?.[1];
-    if (!entry || !(await (await waitFor(new URL(entry, base))).text()).length) throw new Error('packaged entry missing');
+    await assertPackagedWeb(base, html, log);
     await assertDebugLog(debugHome);
     console.log('live check ok: packaged official Web served from an empty cache; /api/v1/healthz proxied');
     console.log(log.trim());
