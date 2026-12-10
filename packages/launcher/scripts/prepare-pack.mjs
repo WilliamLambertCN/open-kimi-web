@@ -1,7 +1,8 @@
-// prepack: stage legal files beside package.json. The official web bundle is
-// resolved and cached at runtime, so the package has no bundled frontend.
 import { copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { stageWeb } from './stage-web.mjs';
+
+await stageWeb();
 
 const pkg = fileURLToPath(new URL('..', import.meta.url));
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {

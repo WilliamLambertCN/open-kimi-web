@@ -20,6 +20,8 @@ temp/
 .DS_Store
 packages/launcher/LICENSE
 packages/launcher/THIRD_PARTY_NOTICES.md
+/packages/launcher/official-web/
+/packages/launcher/.official-stage-*/
 
 # Implementation plans are local, not published
 /docs/plans/
