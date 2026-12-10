@@ -6,7 +6,8 @@
 
 ## 安装
 
-本项目不发布到 npm registry。[`v2.9.1-r2`][current-release] 整合侧聊默认跟随子智能体、用量别名分组与变体定价，并修复网页包异常回退超时，既有 `2.8.0` 兼容路径不变。
+本项目不发布到 npm registry。[`v2.9.1-r3`][current-release] 修复 2.9.1 主输入框的思考强度选择，
+并随包附带官方 2.9.1 网页资源。既有 2.8.0 兼容路径不变。
 请求指标按完整代码结构决定是否启用，不按版本号限制；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
 每次调用保留 TTFT、包含等待的平均 TPS、缓存命中和侧聊独立选模。
 手机和电脑都可从设置重启受管服务。双端菜单、手机置顶、局域网 CA 和 App 安装入口保留。
@@ -136,10 +137,10 @@ macOS／arm64、Windows 真注册表／新终端及实体手机未全面验收�
 ### 手动 npm 安装（已有 Node ≥ 22／npm）
 
 此路线只装 launcher，需自行准备可运行的官方 Kimi；官方 npm `2.8.0` 需 Node ≥ 22.19.0，Windows 仍需 Git Bash。
-不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.9.1-r2` 下载地址：
+不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.9.1-r3` 下载地址：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.9.1-r2/open-kimi-web-2.9.1-r2.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.9.1-r3/open-kimi-web-2.9.1-r3.tgz
 open-kimi-web integrate install
 ```
 
@@ -519,7 +520,7 @@ fork 会话在官方 Web 中完成回合后，自动标题生成不会抹掉仍�
 
 样式与脚本随 launcher 发布，不写入官方缓存；更新 launcher 后仍需自行结束旧进程并重启，
 再刷新或重新打开页面，本轮不会自动重启生产。`--web-dir` 不注入展示层及主题功能。
-`2.9.1-r2` 的一般兼容基线为官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 的兼容路径。见 [Release 页面][current-release]。
+`2.9.1-r3` 的一般兼容基线为官方 `2.8.0`，保留 `2.7.2`／`2.6.0`／`2.6.1` 的兼容路径。见 [Release 页面][current-release]。
 准确后端、界面与门禁记录见 [UPSTREAM][upstream-doc]；不把源码更新当作已运行的旧服务更新。
 r1 适配、r2 默认／发布与供应商保存记录属于历史，不视为本轮验收。
 r9 完整官方 app 源码实测使用虚构 API，交付包浏览器与线上核验独立于源码实测，不充作新版验收。
@@ -571,7 +572,7 @@ open-kimi-web update           # 更新同一安装，不自动重启
 open-kimi-web update --help
 ```
 
-**升级到 `2.9.1-r2`：** 运行 `update --check` 确认实际安装和目标版本，再运行 `update`。
+**升级到 `2.9.1-r3`：** 运行 `update --check` 确认实际安装和目标版本，再运行 `update`。
 一键／npm 安装无需同版本重装、重跑安装器或追加 `--switch-installation`；源码仍仅允许跟踪 origin/main 的干净 main 快进。
 完成后自行停止旧 launcher／受管后端，重新运行 `kimi web --host` 并刷新；独立 target 须自行重启实际 backend。
 局域网 CA 需另行执行一次 `open-kimi-web tls setup`；更新不会自动启用，也不会替手机导入证书。
@@ -667,7 +668,7 @@ MIT — 见包内 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。含 Moonshot AI 的 M
 
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r2
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r3
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
