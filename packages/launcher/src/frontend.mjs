@@ -4,11 +4,13 @@
 import { networkInterfaces } from 'node:os';
 import { createServer as createTcpServer } from 'node:net';
 import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createDebugLog, debugLogEnabled } from './debugLog.mjs';
 import { launchLinkLines, launchLinkWarnings } from './launchLinks.mjs';
 import { resolveLaunchToken } from './launchToken.mjs';
 import { metricsStartupMessage } from './metricsAssets.mjs';
-import { ensureOfficialBundle, officialCacheDir, resolveOfficialVersion } from './officialBundle.mjs';
+import { ensureOfficialBundle, isBundleComplete, officialCacheDir, resolveOfficialVersion } from './officialBundle.mjs';
+import { PACKAGED_WEB_VERSION } from './packagedWebVersion.mjs';
 import { createLauncher } from './serve.mjs';
 import { tlsStatusLines } from './tlsMessages.mjs';
 import { defaultHome, ensureManagedTls, loadCustomTls } from './tlsStore.mjs';
@@ -41,14 +43,17 @@ async function resolveTls(opts, interfaces) {
   return await ensureLocalCaTls(options) ?? ensureManagedTls(options);
 }
 
-// Pin the official bundle to --web-version or the target server's
-// version, then make sure it is downloaded and title-patched. Keep this mode
-// strict: serving another UI would make a successful launch misleading.
+const packagedWebDir = fileURLToPath(new URL(`../official-web/${PACKAGED_WEB_VERSION}/`, import.meta.url));
+
 async function resolveOfficialPublicDir(opts, token) {
   const log = opts.log ?? console.log;
   const warn = opts.warn ?? console.error;
   const version = opts.webVersion ?? (await resolveOfficialVersion(opts.target, token));
   try {
+    if (version === PACKAGED_WEB_VERSION && await isBundleComplete(packagedWebDir)) {
+      log(`web UI: official ${version} (packaged)`);
+      return { publicDir: packagedWebDir, officialWebVersion: version };
+    }
     const { dir, cached } = await ensureOfficialBundle({
       version,
       cacheDir: officialCacheDir(version, opts.officialCacheRoot),

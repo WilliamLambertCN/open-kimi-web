@@ -4,6 +4,15 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Main composer and packaged official Web (2.9.1-r3)
+
+The exact 2.9.1 main composer uses the global thinking default on model changes if the target supports it.
+Otherwise it uses the official model fallback. On desktop, clicks outside the picker apply a manual effort change;
+Escape retains its native cancellation behavior. Unrecognized bundle structures are left alone.
+
+The release package ships the matching official 2.9.1 Web assets and license from the SHA-512-pinned npm tarball.
+That exact version uses packaged assets before the runtime cache; other versions retain the existing resolution path.
+
 ## Side chat default, usage alias pricing and bundle fail-fast (2.9.1-r2)
 
 On exact `2.8.0` and `2.8.1` web bundles, when the official side-chat prompt send path matches uniquely, new and
