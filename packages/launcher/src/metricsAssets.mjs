@@ -55,7 +55,7 @@ function patchBundle(text, version) {
   const video = patchOfficialWorkspaceVideo(media.text, version);
   const prefix = video.patched ? VIDEO_ASSET_PREFIX : bundlePrefix(version, { media, image, thinking, streaming, metrics });
   const withIds = patchMobileSessionIds(video.text, version);
-  const mobile = patchOfficialMobileProviders(withIds, version);
+  const mobile = patchOfficialMobileProviders(withIds);
   const mobilePrefix = withIds === video.text ? prefix : MOBILE_SESSION_IDS_PREFIX;
   const patched = patchSideChatDefault(mobile.text, version);
   const hasSubagentDefault = patched !== mobile.text;
