@@ -1,3 +1,4 @@
+import { restartOpenApi } from './integration/restartOpenApi.mjs';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { createRestartController } from '../src/restart/controller.mjs';
@@ -6,7 +7,7 @@ const AUTH = 'Bearer fictional-restart-token';
 const response = (data) => Response.json({ code: 0, data });
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 
-function createFixture({ version, outcome = true, exited = true }) {
+function createFixture({ version, advertised = true, outcome = true, exited = true }) {
   const events = [];
   const reservation = { commit: vi.fn(async () => { events.push('ack'); return true; }),
     cancel: vi.fn(), release: vi.fn() };
@@ -16,6 +17,7 @@ function createFixture({ version, outcome = true, exited = true }) {
   const prepare = vi.fn(async () => { events.push('prepare'); return reservation; });
   const stop = vi.fn();
   const fetchImpl = vi.fn(async (url, init) => {
+    if (url.pathname === '/openapi.json') return Response.json(advertised ? restartOpenApi : { paths: {} });
     if (url.pathname === '/api/v1/meta') {
       if (events.includes('exit') && exited) throw new Error('fixture backend exited');
       return response({ server_version: version });
@@ -45,7 +47,7 @@ function shutdownWith(f, handle) {
     ? handle(url, init) : original(url, init));
 }
 
-describe.each(['2.7.2', '2.8.0'])('exact %s conditional restart', (version) => {
+describe.each(['2.7.2', '2.9.1', '9.9.9'])('%s conditional restart', (version) => {
   const fixture = (options = {}) => createFixture({ version, ...options });
   it('arms the replacement before quiescing and releases it only after owned backend exit', async () => {
     const f = fixture();
@@ -191,7 +193,7 @@ describe.each(['2.7.2', '2.8.0'])('%s conditional restart cancellation and concu
 
   it('refuses unsupported and unmanaged versions without reserving a worker', async () => {
     for (const version of ['2.7.3', '2.7.2-rc.1', '2.8.1', '2.8.0-rc.1']) {
-      const f = fixture({ version });
+      const f = fixture({ version, advertised: false });
       await expect(f.reserve()).rejects.toMatchObject({ code: 'unmanaged-or-unsupported' });
       expect(f.prepare).not.toHaveBeenCalled();
     }

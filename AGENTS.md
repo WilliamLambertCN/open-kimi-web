@@ -117,7 +117,8 @@
   `.archive-time` 与 `.archive-workspace .path`；上游变更时重新核对。
 - 归档列表可使用 v2 `GET /api/v2/sessions?meta.archived=true`，条目包含 `id`、`workspace` 和 `meta`。
   保留旧 v1 `archived_only=true`；2.7.2／2.8.0 的侧栏和设置只用官方删除动作，不按显示标题绑定会话 ID。
-- 2.7.2／2.8.0 的任务盘点只读分页列表和已有记录。受管服务的双端一键重启须保留，不把会话列表当作允许停机的凭据。
+- 2.7.2／2.8.0 的任务盘点只读分页列表和已有记录。网页重启不按版本放行，只允许由 launcher 管理且官方接口声明支持
+  `if_idle=true` 的后端，不把会话列表当作允许停机的凭据。
   worker ACK 后只断开本 launcher 的代理 WS，并隔离 API 请求和重连；官方 `shutdown?if_idle=true` 只发一次。
   受管后端实际退出后才交接，拒绝或退出未确认则取消 worker 并恢复流量；不为重启开启 debug，不回退强制停机。
   请求结果不明时只查状态，不重发请求；外部 `--target` 不纳入进程管理。
