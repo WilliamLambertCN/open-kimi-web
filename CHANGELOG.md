@@ -4,6 +4,13 @@
 版本号以已验证的官方 Kimi Code 兼容基线为准；`rN` 后缀是同一基线上的 GitHub tag/Release 修订序号，
 在 SemVer 中属于 prerelease。本项目当前不发布到 npm registry，也不依赖包管理器的自动升级排序。
 
+## [open-kimi-web v2.9.1-r5] - 2026-12-12
+
+- 恢复官方 2.9.1 的网页重启。取消版本白名单，改为检查官方接口是否声明支持空闲停机。
+- 只允许重启 OKW 管理且已鉴权的服务；后端忙碌、未声明安全停机能力或退出未确认时，不强制停机。
+
+[open-kimi-web v2.9.1-r5]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r5
+
 ## [open-kimi-web v2.9.1-r4] - 2026-12-12
 
 - 恢复手机「模型供应商 → 添加供应商」入口。按官方网页结构启用，不再按版本号限制，继续使用官方表单。

@@ -1,3 +1,4 @@
+import { restartOpenApi } from './restartOpenApi.mjs';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +24,9 @@ function handle(req, res) {
   if (req.headers.authorization !== `Bearer ${token}`) { res.writeHead(401).end(); return; }
   if (url.pathname === '/__fixture/stop' && req.method === 'POST') {
     reply(res, { ok: true }); setTimeout(stop, 20); return;
+  }
+  if (url.pathname === '/openapi.json') {
+    res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(restartOpenApi)); return;
   }
   if (url.pathname === '/api/v1/meta') {
     reply(res, { server_version: '2.7.2', server_id: id }); return;

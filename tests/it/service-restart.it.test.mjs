@@ -1,3 +1,4 @@
+import { restartOpenApi } from '../../packages/launcher/tests/integration/restartOpenApi.mjs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -22,6 +23,11 @@ async function shutdown(req, res, state, wss) {
   if (state.shutdown === 'lost') { state.exited = state.exit; res.destroy(); return; }
   json(res, { ok });
 }
+function serveMetadata(req, res, state, version) {
+  if (state.exited) { res.destroy(); return; }
+  if (req.url === '/api/v1/meta') return json(res, { server_version: version });
+  res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(restartOpenApi));
+}
 async function fixture({ managed = true, enhanced = true, version = '2.5.2' } = {}) {
   const publicDir = await mkdtemp(join(tmpdir(), 'okw-restart-'));
   await writeFile(join(publicDir, 'index.html'), '<html><head></head><body>Fictional app</body></html>');
@@ -31,9 +37,8 @@ async function fixture({ managed = true, enhanced = true, version = '2.5.2' } = 
   const upstream = createServer(async (req, res) => {
     state.calls.push(req.url);
     if (req.headers.authorization !== AUTH) { res.writeHead(401).end(); return; }
-    if (req.url === '/api/v1/meta') {
-      if (state.exited) { res.destroy(); return; }
-      json(res, { server_version: version });
+    if (req.url === '/openapi.json' || req.url === '/api/v1/meta') {
+      return serveMetadata(req, res, state, version);
     }
     else if (/^\/api\/v[12]\/sessions\?/.test(req.url)) json(res, {
       items: state.busy ? [{ id: 'fictional' }] : [], total: state.busy ? 1 : 0, has_more: false,
@@ -100,7 +105,7 @@ describe('service restart authenticated HTTP contract', () => {
       '/__open-kimi-mobile/%73ervice/status', '/__open-kimi-mobile/service%2fstatus']) {
       expect(await raw(f.launcher.url, path)).toBe(404);
     }
-    expect(f.state.calls.every((path) => path === '/api/v1/meta')).toBe(true);
+    expect(f.state.calls.every((path) => ['/api/v1/meta', '/openapi.json'].includes(path))).toBe(true);
   });
   it('rejects cross-site requests, extra body fields and oversized bodies before preparing', async () => {
     const f = await fixture();
@@ -111,7 +116,7 @@ describe('service restart authenticated HTTP contract', () => {
     expect((await f.restart({ headers: { 'content-type': 'text/plain' } })).status).toBe(415);
     expect(f.prepare).not.toHaveBeenCalled(); expect(f.stop).not.toHaveBeenCalled();
   });
-  it.each(['2.7.2', '2.8.0'])('leaves external %s targets outside process management', async (version) => {
+  it.each(['2.8.0', '2.9.1', '9.9.9'])('leaves external %s targets outside process management', async (version) => {
     const f = await fixture({ managed: false, version }); const ws = await opened(f.launcher.url);
     expect((await f.status()).body).toMatchObject({ available: false, reason: 'unmanaged-or-unsupported' });
     expect(await f.restart()).toMatchObject({ status: 409, body: { error: 'unmanaged-or-unsupported' } });
@@ -128,7 +133,7 @@ describe('service restart authenticated HTTP contract', () => {
     const response = await fetch(custom.launcher.url + PREFIX + 'restart', { method: 'POST' });
     expect(response.status).toBe(405); expect(custom.prepare).not.toHaveBeenCalled();
   });
-  it.each(['2.7.2', '2.8.0'])('keeps exact %s available and refuses visible work without disconnecting WS', async (version) => {
+  it.each(['2.8.0', '2.9.1', '9.9.9'])('refuses visible work on %s without disconnecting WS', async (version) => {
     const f = await fixture({ version }); const ws = await opened(f.launcher.url);
     expect((await f.status()).body).toMatchObject({ available: true, phase: 'ready' }); f.state.busy = true;
     expect(await f.restart()).toMatchObject({ status: 409, body: { error: 'service-busy' } });
@@ -149,7 +154,7 @@ describe('service restart lifecycle and concurrent writes', () => {
     expect((await f.restart()).body.error).toBe('request-in-flight');
     hold.resolve(); await write; f.state.hold = null;
     expect((await f.restart()).status).toBe(202); expect(f.stop).toHaveBeenCalledOnce();
-    expect((await f.restart()).body.error).toBe('restart-pending'); expect(f.prepare).toHaveBeenCalledOnce();
+    expect((await f.restart()).body.error).toBe('backend-unavailable'); expect(f.prepare).toHaveBeenCalledOnce();
     expect((await f.call('/api/v1/fixture', { method: 'POST' })).body.error).toBe('restart-pending');
   });
   it('blocks HTTP and WebSocket activity during preparation without swallowing a submitted frame', async () => {
@@ -182,13 +187,13 @@ describe('service restart lifecycle and concurrent writes', () => {
     const f = await fixture(); f.prepare.mockRejectedValueOnce(new Error('fictional-private-error'));
     expect((await f.restart()).body.error).toBe('restart-prepare-failed');
     expect(f.control.blocked()).toBe(false); f.reservation.commit.mockResolvedValueOnce(false);
-    expect((await f.restart()).status).toBe(202); expect(f.stop).not.toHaveBeenCalled();
+    expect((await f.restart()).status).toBe(503); expect(f.stop).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(f.reservation.cancel).toHaveBeenCalledOnce()); expect(f.control.blocked()).toBe(false);
   });
 });
 
 
-describe.each(['2.7.2', '2.8.0'])('%s official conditional shutdown through real HTTP and WS proxies', (version) => {
+describe.each(['2.8.0', '2.9.1', '9.9.9'])('%s official conditional shutdown through real HTTP and WS proxies', (version) => {
   it('closes only this launcher proxy WS before a single conditional POST and waits for owned exit', async () => {
     const f = await fixture({ version }); const ws = await opened(f.launcher.url);
     const closed = new Promise((resolve) => ws.once('close', resolve));
