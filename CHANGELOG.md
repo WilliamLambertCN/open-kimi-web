@@ -4,6 +4,14 @@
 版本号以已验证的官方 Kimi Code 兼容基线为准；`rN` 后缀是同一基线上的 GitHub tag/Release 修订序号，
 在 SemVer 中属于 prerelease。本项目当前不发布到 npm registry，也不依赖包管理器的自动升级排序。
 
+## [open-kimi-web v2.9.1-r4] - 2026-12-12
+
+- 恢复 Kimi Code 2.9.1 手机「模型供应商 → 添加供应商」入口，继续使用官方表单。
+- 恢复受管 Kimi Code 2.9.1 的子智能体候选池移除入口。确认后只移除候选，不删除供应商模型。
+- 移除最后一项后恢复跟随主模型。发布包继续附带经过校验的官方 2.9.1 网页资源。
+
+[open-kimi-web v2.9.1-r4]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r4
+
 ## [open-kimi-web v2.9.1-r3] - 2026-12-10
 
 - Kimi Code 2.9.1 主输入框换模型时优先使用受支持的全局思考强度，否则沿用官方回退。桌面手动选档后点空白应用，Esc 取消。

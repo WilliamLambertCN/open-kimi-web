@@ -1,4 +1,4 @@
-export const MODEL_PICKER_291_PREFIX = '/__open-kimi-assets/model-picker-291-v1';
+export const MODEL_PICKER_291_PREFIX = '/__open-kimi-assets/model-picker-291-v2';
 
 const id = '[\\w$]+';
 const capture = (name) => `(?<${name}>${id})`;

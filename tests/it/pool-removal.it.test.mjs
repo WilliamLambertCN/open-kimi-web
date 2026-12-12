@@ -50,8 +50,9 @@ afterEach(async () => {
 });
 
 describe('managed subagent pool entry removal', () => {
-  it('removes only the requested entry and verifies the backend readback', async () => {
-    await start();
+  it.each(['2.8.1', '2.9.1'])('removes only the requested entry and verifies readback on %s', async (web) => {
+    version = web;
+    await start(root, web);
     expect(await (await fetch(launcher.url)).text()).toContain('name="okw-pool-file-edit"');
     const res = await send(); expect(res.status).toBe(200); expect((await res.json()).data).toEqual({ removed: true });
     const text = await readFile(file, 'utf8'); expect(text).not.toContain('old note');

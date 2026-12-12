@@ -35,7 +35,7 @@ function nativeCancel(ui) {
 
 describe('saved subagent candidate removal', () => {
   it.each([
-    [true, '2.8.1', 'zh'], [false, '2.8.0', 'en'],
+    [true, '2.8.1', 'zh'], [false, '2.8.0', 'en'], [true, '2.9.1', 'zh'], [false, '2.9.1', 'en'],
   ])('shows a separate model-specific confirmation, and both cancel paths are POST-free (%s, %s)',
     async (mobile, version, locale) => {
       const ui = await openPool({ mobile, version, locale });

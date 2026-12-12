@@ -18,7 +18,7 @@ function evaluated(patch, { name = 'fixture model', inPanel = true, connected = 
 }
 
 describe('official mobile providers adapter', () => {
-  it.each(['2.8.0', '2.8.1'])('uses the native mobile providers tab in %s', (version) => {
+  it.each(['2.8.0', '2.8.1', '2.9.1'])('uses the native mobile providers tab in %s', (version) => {
     const patch = patchOfficialMobileProviders(fixture, version);
     expect(patch.patched).toBe(true);
     const { sheet, page } = evaluated(patch.text);

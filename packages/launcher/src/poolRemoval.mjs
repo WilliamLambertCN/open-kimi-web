@@ -4,7 +4,7 @@ import { loopbackOrigin, requestJson } from './cron/transport.mjs';
 import { checkRestartOrigin, readRestartBody, RestartError } from './restart/http.mjs';
 
 const PATH = '/api/v1/okw/subagent-pool/remove';
-const versions = new Set(['2.8.0', '2.8.1']);
+const versions = new Set(['2.8.0', '2.8.1', '2.9.1']);
 const writing = new WeakSet();
 
 export function poolFileCapability({ usageHome, officialWebVersion }) {

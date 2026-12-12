@@ -3,8 +3,8 @@
   if (!window[installed]) {
     window[installed] = true;
     const state = { authorization: '', version: undefined };
-    const canClear = () => ['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0', '2.8.1'].includes(state.version);
-    const canRemove = () => ['2.8.0', '2.8.1'].includes(state.version) &&
+    const canClear = () => ['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0', '2.8.1', '2.9.1'].includes(state.version);
+    const canRemove = () => ['2.8.0', '2.8.1', '2.9.1'].includes(state.version) &&
       !!window.document?.head.querySelector('meta[name="okw-pool-file-edit"][content="1"]');
     const removePath = 'okw/subagent-pool/remove';
     const removalErrors = ['configChanged', 'configLayout', 'saveMismatch'];

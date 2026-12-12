@@ -85,7 +85,7 @@ function patchComponents(sheet, table) {
 
 export function patchOfficialMobileProviders(source, version) {
   const unchanged = { text: source, patched: false };
-  if (!['2.8.0', '2.8.1'].includes(version) || !unique(source, providersPage)) return unchanged;
+  if (!['2.8.0', '2.8.1', '2.9.1'].includes(version) || !unique(source, providersPage)) return unchanged;
   const sheet = component(source, 'MobileSettingsSheet', 'OnboardingLoginStep');
   const table = component(source, 'ProviderModelTable', 'ProviderForm');
   const patched = patchComponents(sheet, table);

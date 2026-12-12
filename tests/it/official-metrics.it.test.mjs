@@ -140,7 +140,7 @@ describe('verified streaming activation', () => {
 });
 
 describe('mobile provider settings delivery', () => {
-  it.each(['2.8.0', '2.8.1'])('serves the patched form and styles without changing the upstream %s files', async (version) => {
+  it.each(['2.8.0', '2.8.1', '2.9.1'])('serves the patched form and styles without mutating upstream %s', async (version) => {
     const directory = join(root, `mobile-providers-${version}`);
     await mkdir(join(directory, 'assets'), { recursive: true });
     await writeFile(join(directory, 'index.html'), html);

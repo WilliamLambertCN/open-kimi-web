@@ -4,6 +4,14 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Subagent candidate removal and mobile providers (2.9.1-r4)
+
+The 2.9.1 mobile settings link opens the original provider manager and add-provider form when the bundle matches.
+
+The existing removal controls are enabled on exact 2.9.1 with an authenticated, locally managed backend.
+Non-default removal edits only the candidate entry and verifies official config readback; clearing the last entry uses
+the official config API. Provider models and other candidates are not deleted.
+
 ## Main composer and packaged official Web (2.9.1-r3)
 
 The exact 2.9.1 main composer uses the global thinking default on model changes if the target supports it.
