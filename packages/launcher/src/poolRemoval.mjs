@@ -4,11 +4,10 @@ import { loopbackOrigin, requestJson } from './cron/transport.mjs';
 import { checkRestartOrigin, readRestartBody, RestartError } from './restart/http.mjs';
 
 const PATH = '/api/v1/okw/subagent-pool/remove';
-const versions = new Set(['2.8.0', '2.8.1', '2.9.1']);
 const writing = new WeakSet();
 
-export function poolFileCapability({ usageHome, officialWebVersion }) {
-  return Boolean(usageHome) && versions.has(officialWebVersion);
+export function poolFileCapability({ usageHome }) {
+  return Boolean(usageHome);
 }
 
 function validateBody(body) {
@@ -37,7 +36,7 @@ async function authorize(req, context) {
   const origin = loopbackOrigin(context.target);
   const get = (path) => requestJson(context.fetchImpl, origin + '/api/v1/' + path, req.headers.authorization);
   const meta = await get('meta');
-  if (!versions.has(meta?.server_version) || meta.dangerous_bypass_auth !== false) throw new RestartError('unavailable', 403);
+  if (meta?.dangerous_bypass_auth !== false) throw new RestartError('unavailable', 403);
   return get;
 }
 

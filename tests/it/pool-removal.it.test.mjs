@@ -50,7 +50,7 @@ afterEach(async () => {
 });
 
 describe('managed subagent pool entry removal', () => {
-  it.each(['2.8.1', '2.9.1'])('removes only the requested entry and verifies readback on %s', async (web) => {
+  it.each(['2.8.1', '2.9.1', '9.9.9'])('removes only the requested entry and verifies readback on %s', async (web) => {
     version = web;
     await start(root, web);
     expect(await (await fetch(launcher.url)).text()).toContain('name="okw-pool-file-edit"');
@@ -59,18 +59,17 @@ describe('managed subagent pool entry removal', () => {
     expect(text).toContain('[models."demo/review.v2"]'); expect(text).toContain('other = "keep"');
     expect((await send()).status).toBe(409);
   });
-  it.each([[null, '2.8.1'], [true, '2.7.2']])('does not advertise or write for home=%s web=%s', async (home, web) => {
-    await start(home && root, web); expect(await (await fetch(launcher.url)).text()).not.toContain('name="okw-pool-file-edit"');
+  it('does not advertise or write without a managed home', async () => {
+    await start(null, '9.9.9'); expect(await (await fetch(launcher.url)).text()).not.toContain('name="okw-pool-file-edit"');
     expect((await send()).status).toBe(404); expect(await readFile(file, 'utf8')).toBe(original);
   });
-  it('requires the authenticated same-origin caller and a supported authenticated backend', async () => {
+  it('requires the authenticated same-origin caller and an authenticated backend', async () => {
     await start();
     expect((await send(input, {})).status).toBe(401);
     expect((await send(input, { ...words, authorization: 'Bearer wrong' })).status).toBe(401);
     expect((await send(input, { ...words, origin: 'https://example.invalid' })).status).toBe(403);
     expect((await send(input, words, 'GET')).status).toBe(405);
     bypass = true; expect((await send()).status).toBe(403);
-    bypass = false; version = '9.9.9'; expect((await send()).status).toBe(403);
     expect(await readFile(file, 'utf8')).toBe(original);
   });
   it('refuses a changed description or default, invalid shape, and arbitrary path fields', async () => {

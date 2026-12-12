@@ -35,7 +35,7 @@ function nativeCancel(ui) {
 
 describe('saved subagent candidate removal', () => {
   it.each([
-    [true, '2.8.1', 'zh'], [false, '2.8.0', 'en'], [true, '2.9.1', 'zh'], [false, '2.9.1', 'en'],
+    [true, '2.8.1', 'zh'], [false, '2.8.0', 'en'], [true, '2.9.1', 'zh'], [false, '9.9.9', 'en'],
   ])('shows a separate model-specific confirmation, and both cancel paths are POST-free (%s, %s)',
     async (mobile, version, locale) => {
       const ui = await openPool({ mobile, version, locale });
@@ -66,7 +66,7 @@ describe('saved subagent candidate removal', () => {
     });
 
   it.each([
-    ['2.8.0', null], ['2.8.1', '0'], ['2.8.1-rc.1', '1'], ['2.7.2', '1'], [null, '1'],
+    ['2.8.0', null], ['2.8.1', '0'], ['9.9.9', null], [null, '1'],
   ])('requires both exact API metadata and the managed page marker (%s, %s)', async (version, poolFileEdit) => {
     const ui = await openPool({ version, poolFileEdit, section: last });
     expect(removeButton(ui, fast).hidden).toBe(true);
@@ -190,7 +190,7 @@ describe('candidate removal read-back and recovery', () => {
     expect(ui.cards().map((card) => card.dataset.model)).toEqual([fast, always, extra]);
   });
 
-  it.each(['2.8.0', '2.8.1'])('clears the last candidate natively and restores inheritance in %s', async (version) => {
+  it.each(['2.8.0', '2.8.1', '9.9.9'])('clears the last candidate natively and restores inheritance in %s', async (version) => {
     const ui = await openPool({ version, section: last });
     removeButton(ui, fast).click();
     expect(confirmation(ui).textContent).toContain('Fast');

@@ -6,9 +6,10 @@ or a vendored transcript implementation.
 
 ## Subagent candidate removal and mobile providers (2.9.1-r4)
 
-The 2.9.1 mobile settings link opens the original provider manager and add-provider form when the bundle matches.
+The mobile settings link opens the original provider manager and add-provider form when the bundle matches uniquely,
+regardless of the version string. An unrecognized structure retains the original UI.
 
-The existing removal controls are enabled on exact 2.9.1 with an authenticated, locally managed backend.
+Candidate removal no longer checks a version allowlist, but still requires an authenticated, locally managed backend.
 Non-default removal edits only the candidate entry and verifies official config readback; clearing the last entry uses
 the official config API. Provider models and other candidates are not deleted.
 
