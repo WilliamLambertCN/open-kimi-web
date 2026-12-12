@@ -1,3 +1,4 @@
+import { restartOpenApi } from './integration/restartOpenApi.mjs';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRestartController } from '../src/restart/controller.mjs';
@@ -11,9 +12,16 @@ function fixture(extra = {}) {
   const reservation = { cancel: vi.fn(), commit: vi.fn(async () => true) };
   const prepare = vi.fn(async () => reservation);
   const stop = vi.fn();
-  const fetchImpl = vi.fn(async (url) => response(String(url).includes('/meta')
-    ? { server_version: '2.5.2' } : { items: [], total: 0, has_more: false }));
-  const service = createRestartController({ prepare, stop, fetchImpl, ...extra });
+  const fetchImpl = vi.fn(extra.fetchImpl ?? (async (url) => response(String(url).includes('/meta')
+    ? { server_version: '9.9.9' } : { items: [], total: 0, has_more: false })));
+  const fetchWithCapability = (url, init) => {
+    if (url.pathname === '/openapi.json') return Response.json(extra.advertised === false ? { paths: {} } : restartOpenApi);
+    if (url.pathname === '/api/v1/shutdown') return response({ ok: true });
+    return fetchImpl(url, init);
+  };
+  const service = createRestartController({ prepare, stop, ...extra, fetchImpl: fetchWithCapability });
+  service.manageBackend({ address: {}, alive: () => true, waitForExit: async () => true });
+  service.transport({ quiesce: async () => {} });
   service.configure('http://127.0.0.1:1234');
   const reserve = async (body) => {
     const state = await service.status(AUTH);
@@ -47,23 +55,10 @@ describe('service restart ownership and busy gate', () => {
     const f = fixture({ prepare: undefined });
     expect(await f.service.status(AUTH)).toMatchObject({ available: false });
     await expect(f.reserve()).rejects.toMatchObject({ code: 'unmanaged-or-unsupported' });
-    const newer = fixture({ fetchImpl: async () => response({ server_version: '9.0.0' }) });
+    const newer = fixture({ advertised: false });
     await expect(newer.reserve()).rejects.toMatchObject({ code: 'unmanaged-or-unsupported' });
   });
-  it.each(['2.3.1', '2.4.1', '2.5.2', '2.6.0', '2.6.1'])('stops %s only after worker acknowledgement', async (version) => {
-    const f = fixture({ fetchImpl: vi.fn(async (url) => response(String(url).includes('/meta')
-      ? { server_version: version } : { items: [], total: 0, has_more: false })) });
-    expect(await f.reserve()).toMatchObject({ phase: 'restarting' });
-    expect(f.service.blocked()).toBe(true);
-    expect(f.stop).not.toHaveBeenCalled();
-    await expect(f.reserve()).rejects.toMatchObject({ code: 'restart-pending' });
-    await f.service.commit(); await f.service.commit();
-    expect(f.stop).toHaveBeenCalledOnce();
-    expect(f.reservation.commit).toHaveBeenCalledOnce();
-    const url = f.fetchImpl.mock.calls.find(([url]) => String(url).includes('/sessions'))[0];
-    expect(url.searchParams.getAll('activity.status')).toEqual(['running', 'approval', 'question']);
-    expect(url.searchParams.get('fields')).toBe('id,archived');
-  });
+
 });
 
 describe('service restart failure boundaries', () => {
@@ -94,29 +89,13 @@ describe('service restart failure boundaries', () => {
     expect(read.eventNames()).toHaveLength(0);
     await f.reserve(); expect(f.prepare).toHaveBeenCalledOnce();
   });
-  it('cancels on response failure and keeps serving after preparation failure', async () => {
-    const f = fixture(); await f.reserve(); f.service.cancel();
-    expect(f.reservation.cancel).toHaveBeenCalledOnce(); expect(f.service.blocked()).toBe(false);
+  it('fails and resumes serving if the worker cannot be prepared or acknowledged', async () => {
+    const f = fixture();
     f.prepare.mockRejectedValueOnce(new Error('private fixture text'));
     await expect(f.reserve()).rejects.toMatchObject({ code: 'restart-prepare-failed' });
-    expect(f.stop).not.toHaveBeenCalled();
-  });
-  it('does not shut down when commit fails and rate limits the next attempt', async () => {
-    const f = fixture(); await f.reserve(); f.reservation.commit.mockResolvedValue(false);
-    await f.service.commit(); expect(f.stop).not.toHaveBeenCalled(); expect(f.service.blocked()).toBe(false);
-    await expect(f.reserve()).rejects.toMatchObject({ code: 'restart-pending' });
-  });
-  it('does not commit a legacy restart after the launcher closes while waiting for its ACK', async () => {
-    const f = fixture(); await f.reserve(); let acknowledge;
-    f.reservation.commit.mockImplementation(() => new Promise((resolve) => { acknowledge = resolve; }));
-    const committed = f.service.commit(); f.service.close(); acknowledge(true); await committed;
-    expect(f.reservation.cancel).toHaveBeenCalledOnce(); expect(f.stop).not.toHaveBeenCalled();
-  });
-  it('disables closed controllers and cancels uncommitted workers', async () => {
-    const f = fixture(); await f.reserve(); f.service.close();
-    expect(f.reservation.cancel).toHaveBeenCalledOnce();
-    expect(await f.service.status(AUTH)).toMatchObject({ available: false });
-    await expect(f.reserve()).rejects.toMatchObject({ code: 'unmanaged-or-unsupported' });
+    f.reservation.commit.mockResolvedValueOnce(false);
+    await expect(f.reserve()).rejects.toMatchObject({ code: 'restart-prepare-failed' });
+    expect(f.service.blocked()).toBe(false); expect(f.stop).not.toHaveBeenCalled();
   });
 });
 

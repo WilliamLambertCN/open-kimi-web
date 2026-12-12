@@ -1,3 +1,4 @@
+import { restartOpenApi } from './restartOpenApi.mjs';
 import { EventEmitter, getEventListeners } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -409,7 +410,8 @@ describe('supervisor conditional restart ownership', () => {
     f.deps.waitStop = undefined;
     f.deps.fetch = vi.fn(async (url) => {
       const parsed = new URL(url);
-      if (parsed.pathname === '/api/v1/meta') {
+      if (parsed.pathname === '/openapi.json') return Response.json(restartOpenApi);
+    if (parsed.pathname === '/api/v1/meta') {
         if (f.child.exitCode !== null) throw new Error('fixture backend exited');
         return Response.json({ code: 0, data: { server_version: '2.7.2' } });
       }
@@ -458,6 +460,7 @@ it('does not turn a concurrent termination signal into forced shutdown after an 
   f.deps.waitStop = undefined;
   f.deps.fetch = vi.fn(async (url) => {
     const parsed = new URL(url);
+    if (parsed.pathname === '/openapi.json') return Response.json(restartOpenApi);
     if (parsed.pathname === '/api/v1/meta') return Response.json({ code: 0, data: { server_version: '2.7.2' } });
     if (parsed.pathname === '/api/v1/sessions') return Response.json({ code: 0,
       data: { items: [], total: 0, has_more: false } });

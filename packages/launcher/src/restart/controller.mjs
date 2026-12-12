@@ -2,12 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { requestJson } from '../cron/transport.mjs';
 import { conditionalShutdown } from './conditional.mjs';
 import { RestartError } from './http.mjs';
+import { restartUnavailable } from './capability.mjs';
 
-const CONDITIONAL = new Set(['2.7.2', '2.8.0']);
-const SUPPORTED = new Set(['2.3.1', '2.4.1', '2.5.2', '2.6.0', '2.6.1', ...CONDITIONAL]);
-const BUSY_QUERY = '/api/v2/sessions?activity.status=running&activity.status=approval&activity.status=question' +
-  '&meta.archived=all&page_size=1&fields=id,archived';
-const CONDITIONAL_BUSY_QUERY = '/api/v1/sessions?busy=true&archived=all&page_size=1&fields=id,archived';
+const BUSY_QUERY = '/api/v1/sessions?busy=true&archived=all&page_size=1&fields=id,archived';
 
 async function authorized(state, header) {
   if (typeof header !== 'string' || !/^Bearer\s+\S+$/i.test(header)) throw new RestartError('unauthorized', 401);
@@ -25,17 +22,10 @@ function validatePage(data) {
 
 async function assertIdle(state, header) {
   let data;
-  const path = state.conditional ? CONDITIONAL_BUSY_QUERY : BUSY_QUERY;
-  try { data = await requestJson(state.fetchImpl, new URL(path, state.target), header); }
+  try { data = await requestJson(state.fetchImpl, new URL(BUSY_QUERY, state.target), header); }
   catch { throw new RestartError('idle-check-failed', 502); }
   validatePage(data);
   if (data.total || data.items.length || data.has_more) throw new RestartError('service-busy');
-}
-
-function unavailableReason(state, version) {
-  if (state.closed || typeof state.prepare !== 'function' || typeof state.stop !== 'function') return 'unmanaged-or-unsupported';
-  if (!SUPPORTED.has(version)) return 'unmanaged-or-unsupported';
-  if (CONDITIONAL.has(version) && (!state.backend || !state.quiesce)) return 'atomic-restart-unavailable';
 }
 
 function finishOperation(state) {
@@ -101,18 +91,17 @@ async function prepared(state, signal) {
 }
 
 async function reserve(state, header, readBody, signal) {
-  const meta = await authorized(state, header);
-  const reason = unavailableReason(state, meta.server_version);
+  await authorized(state, header);
+  const reason = await restartUnavailable(state, header);
   if (reason) throw new RestartError(reason);
   if (state.operation || Date.now() < state.retryAfter) throw new RestartError('restart-pending');
   state.operation = true;
   state.settled = new Promise((resolve) => { state.finish = resolve; });
-  state.conditional = CONDITIONAL.has(meta.server_version);
   state.shutdownSent = false; state.backendExited = false; state.lastError = undefined; state.requestCanceled = false;
   try {
     validateBody(await readBody(), state.instance);
     await prepare(state, header);
-    if (state.conditional) await stopIdleBackend(state, header, signal);
+    await stopIdleBackend(state, header, signal);
     return await prepared(state, signal);
   } catch (error) {
     const failure = error instanceof RestartError ? error : new RestartError('restart-prepare-failed', 503);
@@ -126,8 +115,6 @@ async function commit(state) {
   state.phase = 'restarting';
   state.retryAfter = Date.now() + 30_000;
   try {
-    if (!state.conditional && !await state.reservation.commit()) { cancel(state, 'restart-prepare-failed'); return; }
-    if (state.closed && !state.backendExited) { cancel(state, 'restart-canceled'); return; }
     state.reservation.release?.();
     finishOperation(state);
     state.stop({ backendExited: state.backendExited });
@@ -172,17 +159,17 @@ export function createRestartController({ prepare, stop, fetchImpl = fetch } = {
     manageBackend(backend) { state.backend = backend; },
     transport({ quiesce }) { state.quiesce = quiesce; },
     async status(header) {
-      const meta = await authorized(state, header);
-      const reason = unavailableReason(state, meta.server_version);
+      await authorized(state, header);
+      const reason = await restartUnavailable(state, header);
       return { available: !reason, instance: state.instance, phase: state.phase, reason, lastError: state.lastError };
     },
     reserve: (header, readBody, signal) => reserve(state, header, readBody, signal),
     commit: () => commit(state),
     cancel: () => cancelRequest(state),
     blocked: () => state.phase !== 'ready',
-    blockedReads: () => state.conditional && ['quiescing', 'stopping', 'prepared', 'restarting'].includes(state.phase),
+    blockedReads: () => ['quiescing', 'stopping', 'prepared', 'restarting'].includes(state.phase),
     track: (req, res) => track(state, req, res),
-    pendingRestart: () => state.conditional && state.operation,
+    pendingRestart: () => state.operation,
     stoppedForRestart: () => state.backendExited && state.phase === 'restarting',
     settled: () => state.settled,
     close: () => close(state),

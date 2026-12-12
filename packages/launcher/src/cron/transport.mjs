@@ -82,15 +82,17 @@ async function readLimitedResponse(response, signal) {
   return Buffer.concat(chunks, length);
 }
 
-async function readEnvelope(response, signal) {
+async function readJson(response, signal) {
   checkResponse(response);
   const bytes = await readLimitedResponse(response, signal);
-  let envelope;
   try {
-    envelope = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw new CronClientError('invalid-response');
   }
+}
+
+function unwrapEnvelope(envelope) {
   if (envelope === null || typeof envelope !== 'object' || !Number.isSafeInteger(envelope.code)) {
     throw new CronClientError('invalid-response');
   }
@@ -108,7 +110,7 @@ function bodyFor(args) {
   return body;
 }
 
-export async function requestJson(fetchImpl, url, authorization, args) {
+async function request(fetchImpl, url, authorization, args, decode) {
   const body = bodyFor(args);
   const controller = new AbortController();
   let timer;
@@ -137,7 +139,7 @@ export async function requestJson(fetchImpl, url, authorization, args) {
       const abort = () => cancelBody(response);
       controller.signal.addEventListener('abort', abort, { once: true });
       try {
-        return await readEnvelope(response, controller.signal);
+        return decode(await readJson(response, controller.signal));
       } finally {
         controller.signal.removeEventListener('abort', abort);
       }
@@ -150,6 +152,14 @@ export async function requestJson(fetchImpl, url, authorization, args) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function requestJson(fetchImpl, url, authorization, args) {
+  return request(fetchImpl, url, authorization, args, unwrapEnvelope);
+}
+
+export function requestJsonDocument(fetchImpl, url, authorization) {
+  return request(fetchImpl, url, authorization, undefined, (document) => document);
 }
 
 export function createCronTransport(origin, fetchImpl) {
