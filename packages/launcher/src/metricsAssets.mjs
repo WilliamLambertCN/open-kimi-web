@@ -4,6 +4,7 @@ import { METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX, metricsAssetPaths,
   patchOfficialRequestMetrics } from './officialRequestMetrics.mjs';
 import { patchOfficialModelThinking, THINKING_ASSET_PREFIX, THINKING_PREVIEW_ASSET_PREFIX }
   from './officialModelThinking.mjs';
+import { MODEL_PICKER_291_PREFIX, patchOfficialModelPicker291 } from './officialModelPicker291.mjs';
 import { IMAGE_PREVIEW_ASSET_PREFIX, patchOfficialImagePreview } from './officialImagePreview.mjs';
 import { SESSION_MEDIA_ASSET_PREFIX, patchOfficialSessionMedia } from './officialSessionMedia.mjs';
 import { patchOfficialStreaming } from './officialStreaming.mjs';
@@ -44,7 +45,8 @@ function bundlePrefix(version, { media, image, thinking, streaming, metrics }) {
 }
 
 function patchBundle(text, version) {
-  const metrics = patchOfficialRequestMetrics(text);
+  const picker = patchOfficialModelPicker291(text, version);
+  const metrics = patchOfficialRequestMetrics(picker.text);
   const streaming = patchOfficialStreaming(metrics.text, version);
   const thinking = patchOfficialModelThinking(streaming.text, version);
   const image = patchOfficialImagePreview(thinking.text, version);
@@ -53,12 +55,13 @@ function patchBundle(text, version) {
   const video = patchOfficialWorkspaceVideo(media.text, version);
   const prefix = video.patched ? VIDEO_ASSET_PREFIX : bundlePrefix(version, { media, image, thinking, streaming, metrics });
   const withIds = patchMobileSessionIds(video.text, version);
-  const mobile = patchOfficialMobileProviders(withIds, version);
+  const mobile = patchOfficialMobileProviders(withIds);
   const mobilePrefix = withIds === video.text ? prefix : MOBILE_SESSION_IDS_PREFIX;
   const patched = patchSideChatDefault(mobile.text, version);
   const hasSubagentDefault = patched !== mobile.text;
   const previousPrefix = mobile.patched ? MOBILE_PROVIDERS_ASSET_PREFIX : mobilePrefix;
-  return { state: state(metrics), patched, prefix: hasSubagentDefault ? SIDE_CHAT_DEFAULT_PREFIX : previousPrefix,
+  const prefixWithSideChat = hasSubagentDefault ? SIDE_CHAT_DEFAULT_PREFIX : previousPrefix;
+  return { state: state(metrics), patched, prefix: picker.patched ? MODEL_PICKER_291_PREFIX : prefixWithSideChat,
     hasSubagentDefault,
     streamingState: version === '2.6.3' ? state(streaming) : 'disabled',
     modelThinkingState: ['2.7.2', '2.8.0'].includes(version) ? state(thinking) : 'disabled',
@@ -106,8 +109,8 @@ export function metricsHtml(html, metrics) {
 
 export async function serveMetricsAssets(req, res, { publicDir, metrics }) {
   const path = (req.url ?? '').split('?')[0];
-  const prefixes = [SIDE_CHAT_DEFAULT_PREFIX, MOBILE_PROVIDERS_ASSET_PREFIX, MOBILE_SESSION_IDS_PREFIX, VIDEO_ASSET_PREFIX,
-    METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX,
+  const prefixes = [MODEL_PICKER_291_PREFIX, SIDE_CHAT_DEFAULT_PREFIX, MOBILE_PROVIDERS_ASSET_PREFIX,
+    MOBILE_SESSION_IDS_PREFIX, VIDEO_ASSET_PREFIX, METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX,
     THINKING_ASSET_PREFIX, THINKING_PREVIEW_ASSET_PREFIX, IMAGE_PREVIEW_ASSET_PREFIX, SESSION_MEDIA_ASSET_PREFIX];
   const prefix = prefixes.find((value) => path === value || path.startsWith(`${value}/`));
   if (!prefix) return false;

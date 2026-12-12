@@ -31,7 +31,7 @@ function startFakeTarget() {
   return new Promise((resolveListen) => {
     const server = createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ from: 'fake-target', path: req.url }));
+      res.end(JSON.stringify({ from: 'fake-target', path: req.url, data: { server_version: '2.9.1' } }));
     });
     server.listen(0, '127.0.0.1', () =>
       resolveListen({ server, url: `http://127.0.0.1:${server.address().port}` }),
@@ -363,12 +363,20 @@ async function assertPwaAssets(pkgDir, publicDir, target) {
   } finally { await launcher.close(); }
 }
 
+async function assertPackagedWeb(base, html, log) {
+  if (!log.includes('web UI: official 2.9.1 (packaged)') || !html.includes('<title>open Kimi-Code web</title>')) {
+    throw new Error('installed launcher did not serve its packaged official Web from an empty cache');
+  }
+  const entry = html.match(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/)?.[1];
+  if (!entry || !(await (await waitFor(new URL(entry, base))).text()).length) throw new Error('packaged entry missing');
+}
+
 async function main() {
   const scratch = mkdtempSync(join(tmpdir(), 'pack-smoke-'));
   const target = await startFakeTarget();
   let child;
   try {
-    // 1. Pack the launcher without a bundled frontend.
+    // 1. Pack the launcher and its pinned official frontend.
     run(`corepack pnpm --filter open-kimi-web pack --pack-destination "${scratch}"`);
     const tarball = readdirSync(scratch).find((f) => f.endsWith('.tgz'));
     if (!tarball) throw new Error('no tarball produced');
@@ -417,9 +425,11 @@ async function main() {
         '--port', String(port),
         '--no-token-link',
         '--debug',
-        '--web-dir', customWebDir,
       ],
-      { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, OPEN_KIMI_WEB_HOME: debugHome } },
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, HOME: debugHome, USERPROFILE: debugHome, OPEN_KIMI_WEB_HOME: debugHome },
+      },
     );
     let log = '';
     child.stdout.on('data', (d) => (log += d));
@@ -434,8 +444,9 @@ async function main() {
     }
     const api = await (await waitFor(`${base}/api/v1/healthz`)).json();
     if (api.from !== 'fake-target') throw new Error(`proxy broken: ${JSON.stringify(api)}`);
+    await assertPackagedWeb(base, html, log);
     await assertDebugLog(debugHome);
-    console.log('live check ok: / served (no-cache), /api/v1/healthz proxied');
+    console.log('live check ok: packaged official Web served from an empty cache; /api/v1/healthz proxied');
     console.log(log.trim());
   } finally {
     await stopChild(child);

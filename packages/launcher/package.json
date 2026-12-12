@@ -1,6 +1,6 @@
 {
   "name": "open-kimi-web",
-  "version": "2.9.1-r2",
+  "version": "2.9.1-r4",
   "description": "Mobile and LAN enhancements for the official Kimi Code web UI.",
   "license": "MIT",
   "type": "module",
@@ -13,6 +13,7 @@
   "files": [
     "bin",
     "src",
+    "official-web",
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {

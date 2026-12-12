@@ -18,8 +18,8 @@ function evaluated(patch, { name = 'fixture model', inPanel = true, connected = 
 }
 
 describe('official mobile providers adapter', () => {
-  it.each(['2.8.0', '2.8.1'])('uses the native mobile providers tab in %s', (version) => {
-    const patch = patchOfficialMobileProviders(fixture, version);
+  it('opens the native mobile providers tab without a version input', () => {
+    const patch = patchOfficialMobileProviders(fixture);
     expect(patch.patched).toBe(true);
     const { sheet, page } = evaluated(patch.text);
     expect(sheet.rows[0].props.class).toBe('srow');
@@ -29,16 +29,15 @@ describe('official mobile providers adapter', () => {
   });
 
   it.each([
-    [fixture, '2.8.2'],
-    [fixture.replace('class:"srow back-row"', 'class:"unmatched"'), '2.8.0'],
-    [fixture.replace(sessionModel, `${sessionModel},${sessionModel}`), '2.8.0'],
-    [fixture.replace(remove, `x:{${remove}},y:{${remove}}`), '2.8.0'],
-    [fixture.replace('const form=', 'const clone={__name:"MobileSettingsSheet"};const form='), '2.8.0'],
-  ])('leaves unknown versions and missing/ambiguous structures unchanged (%#)', (source, version) => {
-    expect(patchOfficialMobileProviders(source, version)).toEqual({ text: source, patched: false });
+    fixture.replace('class:"srow back-row"', 'class:"unmatched"'),
+    fixture.replace(sessionModel, `${sessionModel},${sessionModel}`),
+    fixture.replace(remove, `x:{${remove}},y:{${remove}}`),
+    fixture.replace('const form=', 'const clone={__name:"MobileSettingsSheet"};const form='),
+  ])('leaves missing or ambiguous structures unchanged (%#)', (source) => {
+    expect(patchOfficialMobileProviders(source)).toEqual({ text: source, patched: false });
   });
 
-  const patch = patchOfficialMobileProviders(fixture, '2.8.0').text;
+  const patch = patchOfficialMobileProviders(fixture).text;
   it('confirms the visible model before invoking the native draft removal once', async () => {
     const { table, event, confirm, drop } = evaluated(patch);
     confirm.mockResolvedValueOnce(false);
