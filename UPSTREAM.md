@@ -1247,7 +1247,7 @@ but the full artifacts were not recaptured, so these snapshots do not claim
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
 [release241r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r2
 [release241r3]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.4.1-r3
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r2
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.11.0-r1
 [official-252-changelog]:
   https://github.com/MoonshotAI/kimi-code/blob/1c142a007c10e881602690def96057c23a2baa12/apps/kimi-code/CHANGELOG.md
 [official-231-release]: https://github.com/MoonshotAI/kimi-code/releases/tag/%40moonshot-ai/kimi-code%402.3.1
