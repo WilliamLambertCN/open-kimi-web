@@ -91,11 +91,11 @@ async function route(req, res, context) {
 }
 
 async function serveFrontendFiles(req, res, context) {
-  const { publicDir, officialPresentation, officialWebVersion, metrics } = context;
+  const { publicDir, officialPresentation, metrics } = context;
   if (officialPresentation && await servePresentationAsset(req, res)) return true;
   if (await serveMetricsAssets(req, res, context)) return true;
   const transformHtml = officialPresentation ? (html) => addMobilePresentation(metricsHtml(html, metrics), {
-    officialWebVersion, requestMetricsState: metrics.state, poolFileEdit: poolFileCapability(context),
+    capabilities: metrics.capabilities, requestMetricsState: metrics.state, poolFileEdit: poolFileCapability(context),
     hasSubagentDefault: metrics.hasSubagentDefault,
   }) : undefined;
   return serveStatic(publicDir, req, res, transformHtml);
@@ -193,7 +193,7 @@ export async function createLauncher({
   restartControl,
 }) {
   assertCronPresentation(scheduledTasks, officialPresentation);
-  const metrics = await prepareMetricsAssets(publicDir, officialPresentation, officialWebVersion);
+  const metrics = await prepareMetricsAssets(publicDir, officialPresentation);
   const restart = restartService(officialPresentation, restartControl, target);
   const localCaRoute = localCaRouteForTls(tls);
   const cronService = createCronRouteService({

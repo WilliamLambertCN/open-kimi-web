@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const source = readFileSync(resolve('packages/launcher/src/mobile/mobileSessionMenu.js'), 'utf8');
 const css = readFileSync(resolve('packages/launcher/src/mobile/mobileSessionMenu.css'), 'utf8');
-const resumeKey = 'open-kimi-web.reopen-session-list';
 const frames = [];
 const states = [];
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -65,6 +64,7 @@ function wireSheet(view, root, options) {
     if (options.selection === 'late') view.setTimeout(move, 0); else move();
   });
   rows.forEach((row, index) => {
+    if (!options.noRowIds) row.dataset.okwSessionId = options.explicitSource ?? `source-${index}`;
     row.classList.toggle('cur', index === options.currentRow);
     originals[index].forEach((button) => button.addEventListener('click', (event) => {
       event.stopPropagation(); nativeAction(button.textContent);
@@ -91,14 +91,8 @@ function install(options = {}) {
   view.__qaLocation = location;
   const history = ['pushState', 'replaceState'].map((method) => vi.spyOn(view.history, method)
     .mockImplementation((_, __, path) => { location.href = new URL(path, location.href).href; }));
-  const values = new Map(Object.entries(options.stored ?? {}));
-  const store = Object.fromEntries(['getItem', 'setItem', 'removeItem'].map((method) => [method, vi.fn((key, value) => {
-    if (options.storageFails) throw failure('storage');
-    if (method === 'getItem') return values.get(key) ?? null;
-    if (method === 'setItem') values.set(key, String(value)); else values.delete(key);
-  })]));
+  const store = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() };
   Object.defineProperty(view, 'sessionStorage', { value: store });
-  const paints = []; view.requestAnimationFrame = vi.fn((callback) => { paints.push(callback); return paints.length; });
   const localeListeners = []; const apiListeners = []; const mediaListeners = [];
   const locale = { value: options.locale ?? 'en' };
   view.__okwLocale = { text: (zh, en) => locale.value === 'zh' ? zh : en,
@@ -109,8 +103,8 @@ function install(options = {}) {
   const notify = () => apiListeners.forEach((listener) => listener());
   const routeId = () => /^\/sessions\/([a-zA-Z0-9_-]+)\/?$/.exec(location.pathname)?.[1] ?? null;
   const api = { validId: (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(id),
-    routeId, routeSupported: () => location.pathname === '/' || Boolean(routeId()), hasUploads: vi.fn(() => false),
-    pins: vi.fn(() => { if (options.pinsFail) throw failure('storage'); return [...pins]; }),
+    routeId, routeSupported: () => location.pathname === '/' || Boolean(routeId()),
+    canPin: vi.fn(() => options.nativePinsAvailable !== false), pins: vi.fn(() => [...pins]),
     record: vi.fn((id) => records.get(id)), observe: vi.fn((listener) => apiListeners.push(listener)),
     read: vi.fn(async (id) => {
       const record = options.read ? await options.read(id) : projection(id); records.set(id, record); return record;
@@ -126,18 +120,17 @@ function install(options = {}) {
   view.__okwSessionActions = api;
   const mount = () => { doc.body.insertAdjacentHTML('beforeend', sheetMarkup(options.flat));
     return wireSheet(view, doc.body.lastElementChild, options); };
-  let native = options.withSheet === false ? null : mount();
-  const open = vi.fn(() => { native = mount(); }); doc.querySelector('.tb-main').addEventListener('click', open);
+  let native = mount();
+  doc.querySelector('.tb-main').addEventListener('click', () => { native = mount(); });
   const state = watchMutations(view);
   const evaluate = () => view.eval(`((location) => { ${source}\n})(window.__qaLocation)`); evaluate();
-  return { view, doc, frame, location, history, store, values, api, records, state, open, evaluate, notify,
+  return { view, doc, frame, location, history, store, api, records, state, evaluate, notify,
     get native() { return native; },
     action: (row, action) => row.querySelector(`[data-okw-session-action="${action}"]`),
     pinned: (id) => doc.querySelector(`[data-okw-pinned-session-id="${id}"]`),
     resize: (matches) => { media.matches = matches; mediaListeners.forEach((listener) => listener()); },
     language: (value) => { locale.value = value; localeListeners.forEach((listener) => listener()); },
     pins: (ids) => { pins = [...ids]; notify(); },
-    paint: async () => { paints.splice(0).forEach((callback) => callback(0)); await tick(); },
   };
 }
 
@@ -149,11 +142,6 @@ const key = (ui, node, value) => {
   const event = new ui.view.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true });
   node.dispatchEvent(event); return event;
 };
-function uploading(ui, mode) {
-  if (mode === 'api') ui.api.hasUploads.mockReturnValue(true);
-  else ui.doc.querySelector('.composer').innerHTML = mode === 'uploading'
-    ? '<span class="uploading">Preparing</span>' : '<span aria-busy="true">Preparing</span>';
-}
 afterEach(() => {
   states.splice(0).flatMap((state) => state.observers).forEach((observer) => observer.disconnect());
   frames.splice(0).forEach((frame) => frame.remove()); vi.restoreAllMocks();
@@ -165,9 +153,9 @@ describe('native mobile session menus', () => {
     ui.notify(); await settled(ui);
     rows.forEach((row, index) => {
       expect(row.querySelector('.kmenu')).toBe(menus[index]);
-      expect([...menus[index].children].slice(2)).toEqual(originals[index]);
+      expect([...menus[index].children].slice(3)).toEqual(originals[index]);
       expect([...menus[index].querySelectorAll('[data-okw-session-action]')].map((node) => node.textContent))
-        .toEqual(['Fork', 'Pin']); originals[index].forEach((button) => button.click());
+        .toEqual(['Fork', 'Pin', 'Copy session ID']); originals[index].forEach((button) => button.click());
     });
     expect(root.querySelectorAll('.srow')).toHaveLength(2); expect(nativeAction).toHaveBeenCalledTimes(6);
     expect(ui.native.selections).not.toHaveBeenCalled(); expect(ui.api.fork).not.toHaveBeenCalled();
@@ -221,14 +209,12 @@ describe('exact native row identity', () => {
     expect(ui.api.fork).toHaveBeenCalledExactlyOnceWith('route-only-id');
     expect(ui.native.selections).toHaveBeenCalledExactlyOnceWith(ui.native.rows[0], 0);
   });
-  it('uses .cur native selection A for both fork and pin while a cold navigation URL still names B', async () => {
+  it('uses the native row ID for pin while a cold navigation URL still names another session', async () => {
     const ui = install({ currentRow: 0, explicitSource: 'source-A', path: '/sessions/cold-B' }); const [row] = ui.native.rows;
-    ui.action(row, 'fork').click(); await settled(ui);
-    expect(ui.api.fork).toHaveBeenCalledExactlyOnceWith('source-A');
-    ui.location.pathname = '/sessions/cold-B'; ui.action(row, 'pin').click();
-    expect(ui.location.pathname).toBe('/sessions/source-A'); expect(ui.api.setPinned).not.toHaveBeenCalled();
-    await ui.paint(); await settled(ui); expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('source-A', true);
-    expect(ui.native.selections).toHaveBeenCalledTimes(2); expect(ui.view.alert).not.toHaveBeenCalled();
+    ui.action(row, 'pin').click(); await settled(ui);
+    expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('source-A', true);
+    expect(ui.pinned('source-A')).not.toBeNull(); expect(ui.location.pathname).toBe('/sessions/cold-B');
+    expect(ui.native.selections).not.toHaveBeenCalled(); expect(ui.view.alert).not.toHaveBeenCalled();
   });
   it.each(['none', 'same', 'late', 'invalid'])('rejects unverified %s selection without an action', async (selection) => {
     const ui = install({ selection }); ui.action(ui.native.rows[1], 'fork').click(); await settled(ui);
@@ -282,67 +268,54 @@ describe('fork lifecycle', () => {
   });
 });
 
-describe('pin actions and native reload', () => {
-  it('shows Pin for an unknown native row and enables its ID only after the paint and timer check', async () => {
-    const ui = install({ pins: ['source-0'], records: { 'source-0': projection('source-0') } });
-    const pin = ui.action(ui.native.rows[0], 'pin'); expect(pin.textContent).toBe('Pin'); pin.click();
-    expect(ui.api.setPinned).not.toHaveBeenCalled(); expect(ui.values.has(resumeKey)).toBe(false);
-    expect(ui.location.reload).not.toHaveBeenCalled(); await ui.paint(); await settled(ui);
-    expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('source-0', true);
-    expect(ui.values.get(resumeKey)).toBe('1'); expect(ui.location.reload).toHaveBeenCalledOnce();
+describe('pin actions in the existing session sheet', () => {
+  it.each([false, true])('pins and unpins an inactive row without navigation or reload (flat=%s)', async (flat) => {
+    const records = { 'already-pinned': projection('already-pinned') };
+    const ui = install({ flat, currentRow: 0, pins: ['already-pinned'], records });
+    const { root, rows, selections, close } = ui.native; const [, row] = rows;
+    ui.doc.querySelector('.composer').innerHTML = '<textarea>Unsent draft</textarea><span aria-busy="true">Preparing</span>';
+    const composer = ui.doc.querySelector('.composer'); const draft = composer.querySelector('textarea');
+    const href = ui.location.href; const kept = ui.pinned('already-pinned');
+    const pin = ui.action(row, 'pin'); expect(pin.textContent).toBe('Pin'); pin.click(); await settled(ui);
+    expect(ui.api.pins()).toEqual(['already-pinned', 'source-1']);
+    expect(ui.pinned('source-1').textContent).toContain('Title source-1');
+    expect(ui.action(row, 'pin')).toBe(pin); expect(pin.textContent).toBe('Unpin'); pin.click(); await settled(ui);
+    expect(ui.api.setPinned.mock.calls).toEqual([['source-1', true], ['source-1', false]]);
+    expect(ui.api.pins()).toEqual(['already-pinned']); expect(pin.textContent).toBe('Pin');
+    expect(ui.pinned('source-1')).toBeNull(); expect(ui.pinned('already-pinned')).toBe(kept);
+    expect([...root.querySelectorAll('.srow')]).toEqual(rows); expect(rows[0].classList.contains('cur')).toBe(true);
+    expect(composer.querySelector('textarea')).toBe(draft); expect(draft.value).toBe('Unsent draft');
+    expect(composer.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(ui.location.href).toBe(href); expect(ui.location.reload).not.toHaveBeenCalled();
+    expect(ui.store.getItem).not.toHaveBeenCalled(); expect(ui.store.setItem).not.toHaveBeenCalled();
+    expect(selections).not.toHaveBeenCalled(); expect(close).not.toHaveBeenCalled(); expect(ui.view.alert).not.toHaveBeenCalled();
   });
-  it('uses the pinned projection ID to Unpin with enabled=false without selecting the native row', async () => {
-    const ui = install({ pins: ['pin-1'], records: { 'pin-1': projection('pin-1') } });
-    const own = ui.pinned('pin-1'); own.querySelector('.kb').click();
-    expect(ui.action(own, 'pin').textContent).toBe('Unpin'); ui.action(own, 'pin').click();
-    expect(ui.api.setPinned).not.toHaveBeenCalled(); expect(ui.pinned('pin-1')).toBe(own);
-    await ui.paint(); await settled(ui); expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('pin-1', false);
-    expect(ui.native.selections).not.toHaveBeenCalled(); expect(ui.pinned('pin-1')).toBeNull();
-    expect(ui.location.reload).toHaveBeenCalledOnce();
+  it.each(['source-1', 'not-in-list'])('restores logical focus when unpin removes the %s menu', async (id) => {
+    const ui = install({ pins: [id], records: { [id]: projection(id) } });
+    const own = ui.pinned(id); own.querySelector('.kb').click(); const unpin = ui.action(own, 'pin');
+    expect(unpin.textContent).toBe('Unpin'); unpin.focus(); unpin.click(); await settled(ui);
+    expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith(id, false);
+    const fallback = id === 'source-1' ? ui.native.rows[1].querySelector('.kb') : ui.native.root.querySelector('.newrow');
+    expect(ui.doc.activeElement).toBe(fallback); expect(ui.pinned(id)).toBeNull();
+    expect(ui.native.selections).not.toHaveBeenCalled(); expect(ui.location.reload).not.toHaveBeenCalled();
   });
-  it('consumes the reload restoration flag and opens the native list once after the composer is present', async () => {
-    const first = install(); first.action(first.native.rows[0], 'pin').click(); await first.paint(); await settled(first);
-    const next = install({ withSheet: false, stored: Object.fromEntries(first.values) }); await settled(next);
-    expect(next.open).toHaveBeenCalledOnce(); expect(next.values.has(resumeKey)).toBe(false);
-    expect(next.native.root.querySelector('.mlist')).not.toBeNull(); next.notify(); next.resize(true); await settled(next);
-    expect(next.open).toHaveBeenCalledOnce(); expect(next.store.removeItem).toHaveBeenCalledExactlyOnceWith(resumeKey);
+  it('does not offer pin without both official identity and store, while keeping copy independent', async () => {
+    const unidentified = install({ noRowIds: true }); const unknownStore = install({ nativePinsAvailable: false });
+    const actions = (ui) => [...ui.native.menus[0].querySelectorAll('[data-okw-session-action]')].map((node) => node.textContent);
+    expect(actions(unidentified)).toEqual(['Fork']);
+    expect(actions(unknownStore)).toEqual(['Fork', 'Copy session ID']);
+    unknownStore.api.canPin.mockReturnValue(true); unknownStore.notify(); await settled(unknownStore);
+    expect(actions(unknownStore)).toEqual(['Fork', 'Pin', 'Copy session ID']);
+    expect(unknownStore.api.setPinned).not.toHaveBeenCalled();
   });
-  it('handles unreadable pin storage and reports a failed pin write without reloading or saving a restoration flag', async () => {
-    const error = failure('storage'); const ui = install({ pinsFail: true, pinFailure: error });
-    expect(ui.doc.querySelector('.okw-mobile-session-pins')).toBeNull();
-    ui.action(ui.native.rows[0], 'pin').click(); await ui.paint(); await settled(ui);
+  it('reports a failed native write without reloading or updating the row optimistically itself', async () => {
+    const error = failure('pin'); const ui = install({ pinFailure: error });
+    const pin = ui.action(ui.native.rows[0], 'pin'); pin.click(); await settled(ui);
     expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('source-0', true);
     expect(ui.api.failure).toHaveBeenCalledExactlyOnceWith(error);
-    expect(ui.view.alert).toHaveBeenCalledWith('Action failed: storage');
+    expect(ui.doc.querySelector('.okw-mobile-session-pins')).toBeNull(); expect(pin.textContent).toBe('Pin');
+    expect(ui.view.alert).toHaveBeenCalledWith('Action failed: pin');
     expect(ui.location.reload).not.toHaveBeenCalled(); expect(ui.store.setItem).not.toHaveBeenCalled();
-  });
-  it('still reloads a successfully saved pin when optional sessionStorage is unavailable', async () => {
-    const ui = install({ storageFails: true }); ui.action(ui.native.rows[0], 'pin').click(); await ui.paint(); await settled(ui);
-    expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('source-0', true);
-    expect(ui.location.reload).toHaveBeenCalledOnce(); expect(ui.view.alert).not.toHaveBeenCalled();
-  });
-  it('blocks pin and unpin before selection or delayed writes when API or composer uploads are preparing', async () => {
-    for (const mode of ['api', 'uploading', 'busy']) {
-      for (const duringWait of [false, true]) {
-        const ui = install({ pins: ['pin-1'], records: { 'pin-1': projection('pin-1') } }); const [row] = ui.native.rows;
-        if (duringWait) ui.action(row, 'pin').click();
-        uploading(ui, mode);
-        if (!duringWait) ui.action(row, 'pin').click();
-        await ui.paint(); await settled(ui);
-        expect(ui.native.selections).toHaveBeenCalledTimes(duringWait ? 1 : 0);
-        expect(ui.api.setPinned).not.toHaveBeenCalled(); expect(ui.location.reload).not.toHaveBeenCalled();
-        expect(ui.store.setItem).not.toHaveBeenCalled(); expect(ui.view.alert).toHaveBeenCalledWith('Action failed: uploading');
-        const own = ui.pinned('pin-1'); own.querySelector('.kb').click();
-        ui.api.hasUploads.mockReturnValue(false); ui.doc.querySelector('.composer').replaceChildren();
-        if (duringWait) ui.action(own, 'pin').click();
-        uploading(ui, mode);
-        if (!duringWait) ui.action(own, 'pin').click();
-        await ui.paint(); await settled(ui);
-        expect(ui.api.setPinned).not.toHaveBeenCalled(); expect(ui.location.reload).not.toHaveBeenCalled();
-        expect(ui.store.setItem).not.toHaveBeenCalled(); expect(ui.pinned('pin-1')).toBe(own);
-        expect(ui.view.alert).toHaveBeenCalledTimes(2);
-      }
-    }
   });
 });
 
@@ -374,15 +347,18 @@ describe('visible pinned session projections', () => {
     const row = ui.pinned('missing'); expect(row.textContent).toContain('Session unavailable');
     for (let index = 0; index < 4; index += 1) { ui.notify(); ui.resize(true); await tick(); }
     ui.language('zh'); expect(row.textContent).toContain('会话不可用'); expect(ui.api.read).toHaveBeenCalledOnce();
-    row.querySelector('.kb').click(); ui.action(row, 'pin').click(); await ui.paint(); await settled(ui);
+    row.querySelector('.kb').click(); ui.action(row, 'pin').click(); await settled(ui);
     expect(ui.api.setPinned).toHaveBeenCalledExactlyOnceWith('missing', false); expect(ui.view.alert).not.toHaveBeenCalled();
     expect(ui.pinned('missing')).toBeNull();
   });
   it('updates added, reordered and removed pin IDs without moving or recreating retained native rows', async () => {
     const ui = install({ pins: ['pin-1'], records: { 'pin-1': projection('pin-1'), 'pin-2': projection('pin-2') } });
     const own = ui.pinned('pin-1'); const nativeRows = ui.native.rows;
+    ui.pins(['pin-1', 'pin-2']); await settled(ui);
+    const second = ui.pinned('pin-2');
     ui.pins(['pin-2', 'pin-1']); await settled(ui);
-    expect(ui.pinned('pin-1')).toBe(own); expect(own.style.order).toBe('1'); expect(ui.pinned('pin-2').style.order).toBe('0');
+    expect([...ui.doc.querySelectorAll('.okw-pinned-session')]).toEqual([second, own]);
+    expect(second.style.order).toBe(''); expect(own.style.order).toBe('');
     ui.pins([]); await settled(ui); expect(ui.doc.querySelector('.okw-mobile-session-pins')).toBeNull();
     expect([...ui.native.root.querySelectorAll('.srow')]).toEqual(nativeRows); expect(ui.store.setItem).not.toHaveBeenCalled();
   });
@@ -455,9 +431,9 @@ describe('observer scope, reinstallation and mobile CSS', () => {
   it('converges after real menu mutations and attaches replacement sheets without reviving detached ones', async () => {
     const ui = install(); await settled(ui); const row = ui.native.rows[0]; const more = row.querySelector('.kb');
     more.click(); await settled(ui); more.click(); await settled(ui);
-    expect(row.querySelectorAll('[data-okw-session-action]')).toHaveLength(2);
+    expect(row.querySelectorAll('[data-okw-session-action]')).toHaveLength(3);
     ui.native.root.remove(); await settled(ui); ui.doc.querySelector('.tb-main').click(); await settled(ui);
-    expect(ui.native.root.querySelectorAll('[data-okw-session-action]')).toHaveLength(4);
+    expect(ui.native.root.querySelectorAll('[data-okw-session-action]')).toHaveLength(6);
     expect(row.isConnected).toBe(false);
   });
   it('does not scan all sheets or menus when main chat, side chat and composer contents stream', async () => {
@@ -475,7 +451,7 @@ describe('observer scope, reinstallation and mobile CSS', () => {
     const ui = install(); const count = ui.state.observers.length; ui.evaluate(); ui.evaluate(); ui.notify(); await settled(ui);
     expect(ui.state.observers).toHaveLength(count); expect(ui.api.observe).toHaveBeenCalledOnce();
     expect(ui.view.__okwLocale.observe).toHaveBeenCalledOnce(); expect(ui.view.matchMedia).toHaveBeenCalledOnce();
-    expect(ui.native.root.querySelectorAll('[data-okw-session-action]')).toHaveLength(4);
+    expect(ui.native.root.querySelectorAll('[data-okw-session-action]')).toHaveLength(6);
     ui.action(ui.native.rows[0], 'fork').click(); await settled(ui); expect(ui.api.fork).toHaveBeenCalledOnce();
   });
   it.each([0, 9])('clamps short-screen menus with a %spx containing-block inset and 44px targets', async (inset) => {

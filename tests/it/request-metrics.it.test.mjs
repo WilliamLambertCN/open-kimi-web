@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLauncher } from '../../packages/launcher/src/serve.mjs';
 import { availableHttpPort, listenHttp } from '../testkit/httpPort.mjs';
-import { conversationFixture } from '../../packages/launcher/tests/testkit/officialConversationMetrics.mjs';
-import { METRICS_ASSET_PREFIX } from '../../packages/launcher/src/officialRequestMetrics.mjs';
+import { conversationFixture, sideProjectionFixture }
+  from '../../packages/launcher/tests/testkit/officialConversationMetrics.mjs';
+import { workspaceVideoFixture } from '../../packages/launcher/tests/testkit/officialWorkspaceVideo.mjs';
+const oldEntry = '/__open-kimi-assets/workspace-video-v1-side-metrics-v1/assets/main.js';
 
 let root; let home; let publicDir; let upstream; let target; let launcher; let wirePath;
+const entrySource = conversationFixture + sideProjectionFixture + workspaceVideoFixture;
 const headers = { authorization: 'Bearer fictional-metrics-test', 'content-type': 'application/json' };
 const request = { turn: 't_123456789abc', index: 1, item: 'step-uuid:1', type: 'assistant_message',
   ended: new Date(10000).toISOString() };
@@ -34,7 +37,7 @@ beforeAll(async () => {
     wire({ type: 'step.end', uuid: 'side-step', step: 1, llmFirstTokenLatencyMs: 500, llmStreamDurationMs: 2000 }, 'side'));
   await writeFile(join(publicDir, 'index.html'), '<html><head><script type="module" src="/assets/main.js"></script>' +
     '</head><body>Fictional app</body></html>');
-  await writeFile(join(publicDir, 'assets/main.js'), conversationFixture);
+  await writeFile(join(publicDir, 'assets/main.js'), entrySource);
   upstream = createServer((req, res) => {
     calls.push(req.url);
     if (req.headers.authorization !== headers.authorization) { res.writeHead(401).end(); return; }
@@ -48,7 +51,7 @@ beforeAll(async () => {
   target = `http://127.0.0.1:${upstream.address().port}`;
   launcher = await createLauncher({ publicDir, target, usageHome: home, host: '127.0.0.1',
     port: await availableHttpPort(), interfaces: {},
-    officialPresentation: true, officialWebVersion: '2.6.0' });
+    officialPresentation: true, officialWebVersion: '9.9.9' });
 });
 afterAll(async () => {
   await launcher?.close(); await new Promise((resolve) => upstream.close(resolve));
@@ -56,15 +59,23 @@ afterAll(async () => {
 });
 
 describe('authenticated local conversation request metrics', () => {
-  it('serves the actual new conversation shape and the complete adapted module graph', async () => {
+  it('serves side metrics and the Range player together without checking the version', async () => {
     expect(launcher.requestMetricsState).toBe('active');
     const html = await (await fetch(launcher.url)).text();
-    expect(html).toContain(`src="${METRICS_ASSET_PREFIX}/assets/main.js"`);
+    const entry = html.match(/src="(\/__open-kimi-assets\/bundle-v1-[a-f0-9]{24}\/assets\/main\.js)"/)?.[1];
+    expect(entry).toBeDefined();
     expect(html).toContain('requestMetricsConversation.js');
-    const source = await (await fetch(launcher.url + METRICS_ASSET_PREFIX + '/assets/main.js')).text();
+    const response = await fetch(launcher.url + entry);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('immutable');
+    const source = await response.text();
     expect(source).toContain('function __okwConversationMetrics');
+    expect(source).toContain('okwMetricsAgent:agent');
     expect(source).toContain('data-okw-conversation');
-    expect(await readFile(join(publicDir, 'assets/main.js'), 'utf8')).toBe(conversationFixture);
+    expect(source).toContain('window.__okwReadWorkspaceVideo');
+    expect((await fetch(launcher.url + oldEntry)).status).toBe(404);
+    expect(await (await fetch(launcher.url + '/assets/main.js')).text()).toBe(entrySource);
+    expect(await readFile(join(publicDir, 'assets/main.js'), 'utf8')).toBe(entrySource);
   });
   it('authorizes the exact official session before returning only its requested numeric timing', async () => {
     const response = await send(); expect(response.status).toBe(200);

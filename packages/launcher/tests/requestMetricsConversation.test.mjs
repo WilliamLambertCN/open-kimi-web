@@ -102,7 +102,43 @@ describe('conversation metrics retry and agent isolation', () => {
     await settle(test); expect(label(test)).toBeUndefined();
     expect(test.doc.querySelector('.msg').textContent).toBe('Fictional reply');
   });
-  it('isolates main and side agents even when item IDs collide', async () => {
+});
+
+describe('conversation metrics agent isolation', () => {
+  it('uses the native side agent when the panel identity cannot be read, even when step IDs collide', async () => {
+    const api = vi.fn(async (_path, options) => {
+      const { agent } = JSON.parse(options.body);
+      return timings(value(), { llmTiming: { llmFirstTokenLatencyMs: 1000,
+        llmStreamDurationMs: agent === 'main' ? 1000 : 3000 } });
+    });
+    const test = setup(undefined, { html: assistant('reply', slot()), conversationApi: api });
+    const identity = vi.fn(() => null);
+    test.view.__okwSideChatModel = { identity };
+    const side = test.doc.createElement('div'); side.className = 'pt-body';
+    side.innerHTML = `<div class="sc"><div class="chat">${assistant('side', slot(value({ agent: 'agent-0' })))}</div></div>`;
+    test.doc.body.append(side);
+    await settle(test); await settle(test);
+    expect(identity).not.toHaveBeenCalled();
+    expect(label(test)).toContain('Avg TPS 50.0');
+    expect(side.querySelector('.okw-request-metrics')?.textContent).toContain('Avg TPS 25.0');
+    expect(api.mock.calls.map(([, options]) => JSON.parse(options.body).agent)).toEqual(['main', 'agent-0']);
+  });
+  it('rejects invalid agents or foreign sessions without falling back to another transcript', async () => {
+    const api = vi.fn(async () => timings());
+    const test = setup(undefined, { html: assistant('main', slot(value({ agent: 'agent-0' }))), conversationApi: api });
+    const side = test.doc.createElement('div'); side.className = 'pt-body';
+    const values = [value({ agent: 'main' }), value({ agent: '../side', index: 2 }),
+      value({ session: 'B', agent: 'agent-0', index: 3 })];
+    side.innerHTML = `<div class="sc"><div class="chat">${assistant('side', values.map(slot).join(''))}</div></div>`;
+    test.doc.body.append(side);
+    const identity = vi.fn(() => ({ session: 'A', agent: 'legacy-side' }));
+    test.view.__okwSideChatModel = { identity };
+    await settle(test);
+    expect(label(test)).toBeUndefined();
+    expect(identity).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
+  });
+  it('supports older slots using their identified side panel', async () => {
     const api = vi.fn(async (_path, options) => {
       const data = JSON.parse(options.body);
       return timings(value(), { llmTiming: { llmFirstTokenLatencyMs: 1000,

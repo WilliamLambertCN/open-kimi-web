@@ -19,10 +19,10 @@ class PopStateEvent extends Event {
   constructor(type) { super(type); this.state = null; }
 }
 
-function install({ path = `/sessions/${sourceId}?view=flat#fixture`, stored = '[]', XMLHttpRequest } = {}) {
+function install({ path = `/sessions/${sourceId}?view=flat#fixture`, pinIds = [], connected = true, XMLHttpRequest } = {}) {
   const native = vi.fn(async () => envelope());
   const location = new URL(path, origin);
-  const values = new Map([[storageKey, stored], ['kimi-web.pinned-workspaces', '["workspace-other"]'],
+  const values = new Map([[storageKey, '["stale-pin"]'], ['kimi-web.pinned-workspaces', '["workspace-other"]'],
     ['kimi-web.auth-token', 'Bearer storage-must-not-be-read']]);
   const localStorage = {
     getItem: vi.fn((key) => values.get(key) ?? null),
@@ -43,8 +43,14 @@ function install({ path = `/sessions/${sourceId}?view=flat#fixture`, stored = '[
     await window.fetch('/api/v1/meta', { headers: { authorization: bearer } });
     native.mockClear();
   };
+  const api = window.__okwSessionActions;
+  const pinState = { ids: [...pinIds] };
+  const pin = vi.fn((id) => { pinState.ids = [...new Set([...pinState.ids, id])]; });
+  const unpin = vi.fn((id) => { pinState.ids = pinState.ids.filter((value) => value !== id); });
+  const connect = () => api.connectPins(() => pinState.ids, pin, unpin);
+  if (connected) connect();
   return { window, native, location, history, localStorage, sessionStorage, values, locale, context, timeout,
-    api: window.__okwSessionActions, authorize };
+    api, authorize, pinState, pin, unpin, connect };
 }
 
 function xhrFixture() {
@@ -99,102 +105,25 @@ describe('session action authorization and native fetch', () => {
   });
 });
 
-describe('in-flight fetch attachment uploads', () => {
-  it('counts concurrent success and failure without changing native promises, arguments, receiver or responses', async () => {
-    const ui = install(); expect(ui.api.hasUploads()).toBe(false);
-    const first = Promise.withResolvers(); const second = Promise.withResolvers();
-    ui.native.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    const input = new Request(`${origin}/api/v1/files`, { method: 'POST', body: new FormData() });
-    const bodyRead = vi.spyOn(input, 'body', 'get'); const clone = vi.spyOn(input, 'clone');
-    const options = { method: 'post', body: new FormData() }; const receiver = {};
-    expect(ui.window.fetch.call(receiver, input)).toBe(first.promise);
-    expect(ui.native.mock.contexts[0]).toBe(receiver); expect(ui.native).toHaveBeenNthCalledWith(1, input);
-    expect(ui.api.hasUploads()).toBe(true);
-    expect(ui.window.fetch('/api/v1/files?scope=fixture', options)).toBe(second.promise);
-    expect(ui.native).toHaveBeenNthCalledWith(2, '/api/v1/files?scope=fixture', options);
-    expect(ui.native.mock.calls[1][1]).toBe(options);
-    const response = envelope(); const responseClone = vi.spyOn(response, 'clone'); first.resolve(response);
-    expect(await first.promise).toBe(response); expect(ui.api.hasUploads()).toBe(true);
-    const failure = new TypeError('fixture-upload-failed');
-    const rejection = expect(second.promise).rejects.toBe(failure); second.reject(failure); await rejection;
-    expect(ui.api.hasUploads()).toBe(false); expect(input.bodyUsed).toBe(false); expect(response.bodyUsed).toBe(false);
-    expect(bodyRead).not.toHaveBeenCalled(); expect(clone).not.toHaveBeenCalled();
-    expect(responseClone).not.toHaveBeenCalled(); expect(ui.localStorage.getItem).not.toHaveBeenCalled();
-    expect(ui.localStorage.setItem).not.toHaveBeenCalled(); expect(ui.sessionStorage.setItem).not.toHaveBeenCalled();
-    expect(ui.native).toHaveBeenCalledTimes(2);
-  });
-  it.each([
-    ['GET', '/api/v1/files'], ['POST', 'https://other.invalid/api/v1/files'],
-    ['POST', '/api/v1/sessions'], ['POST', '/api/v1/files/preview'],
-  ])('does not count a pending %s %s as an upload', async (method, url) => {
-    const ui = install(); const pending = Promise.withResolvers(); ui.native.mockReturnValueOnce(pending.promise);
-    expect(ui.window.fetch(url, { method })).toBe(pending.promise); expect(ui.api.hasUploads()).toBe(false);
-    pending.resolve(envelope()); await pending.promise; expect(ui.api.hasUploads()).toBe(false);
-  });
-  it('honors a Request method override and clears a completed HTTP failure', async () => {
-    const ui = install(); const input = new Request(`${origin}/api/v1/files`, { method: 'POST' });
-    const pending = Promise.withResolvers(); ui.native.mockReturnValueOnce(pending.promise);
-    const result = ui.window.fetch(input, { method: 'GET' }); expect(ui.api.hasUploads()).toBe(false);
-    pending.resolve(envelope()); await result;
-    const response = new Response(null, { status: 500 }); ui.native.mockResolvedValueOnce(response);
-    const upload = ui.window.fetch('/api/v1/files', { method: 'POST' }); expect(ui.api.hasUploads()).toBe(true);
-    expect(await upload).toBe(response); expect(ui.api.hasUploads()).toBe(false);
-  });
-});
-
-describe('in-flight XHR attachment uploads', () => {
-  it('wraps each prototype once, preserves native receivers and arguments, and counts until each loadend', () => {
-    const qa = xhrFixture(); const ui = install(qa); const prototype = qa.XMLHttpRequest.prototype;
-    const open = prototype.open; const send = prototype.send; const api = ui.api;
-    runInNewContext(source, ui.context);
-    expect(prototype.open).toBe(open); expect(prototype.send).toBe(send); expect(ui.window.__okwSessionActions).toBe(api);
-    expect(api.hasUploads()).toBe(false);
-    const first = new qa.XMLHttpRequest(); const second = new qa.XMLHttpRequest();
-    const openArgs = ['post', '/api/v1/files', true]; const body = new FormData();
-    expect(first.open(...openArgs)).toBe('fixture-open'); expect(api.hasUploads()).toBe(false);
-    expect(qa.open).toHaveBeenNthCalledWith(1, ...openArgs); expect(qa.open.mock.contexts[0]).toBe(first);
-    expect(first.send(body)).toBe('fixture-send'); expect(api.hasUploads()).toBe(true);
-    expect(qa.send).toHaveBeenNthCalledWith(1, body); expect(qa.send.mock.contexts[0]).toBe(first);
-    second.open('POST', `${origin}/api/v1/files?scope=fixture`); second.send(null);
-    first.dispatchEvent(new Event('loadend')); expect(api.hasUploads()).toBe(true);
-    first.dispatchEvent(new Event('loadend')); expect(api.hasUploads()).toBe(true);
-    second.dispatchEvent(new Event('error')); expect(api.hasUploads()).toBe(true);
-    second.dispatchEvent(new Event('loadend')); expect(api.hasUploads()).toBe(false);
-    expect(qa.open).toHaveBeenCalledTimes(2); expect(qa.send).toHaveBeenCalledTimes(2);
-    expect(ui.localStorage.getItem).not.toHaveBeenCalled(); expect(ui.localStorage.setItem).not.toHaveBeenCalled();
-    expect(ui.native).not.toHaveBeenCalled();
-  });
-  it('rethrows the original synchronous send failure and removes its count exactly once', () => {
-    const qa = xhrFixture(); const ui = install(qa); const xhr = new qa.XMLHttpRequest();
-    const failure = new Error('fixture-send-failed');
-    qa.send.mockImplementationOnce(() => { throw failure; }); xhr.open('POST', '/api/v1/files');
-    expect(() => xhr.send(null)).toThrow(failure); expect(ui.api.hasUploads()).toBe(false);
-    const next = new qa.XMLHttpRequest(); next.open('POST', '/api/v1/files'); next.send();
-    expect(ui.api.hasUploads()).toBe(true); xhr.dispatchEvent(new Event('loadend'));
-    expect(ui.api.hasUploads()).toBe(true); next.dispatchEvent(new Event('loadend'));
-    expect(ui.api.hasUploads()).toBe(false); expect(qa.send).toHaveBeenCalledTimes(2);
-  });
-  it.each([
-    ['GET', '/api/v1/files'], ['POST', 'https://other.invalid/api/v1/files'], ['POST', '/api/v1/sessions'],
-  ])('does not count XHR %s %s', (method, url) => {
-    const qa = xhrFixture(); const ui = install(qa); const xhr = new qa.XMLHttpRequest();
-    expect(xhr.open(method, url, true)).toBe('fixture-open'); expect(xhr.send(null)).toBe('fixture-send');
-    expect(ui.api.hasUploads()).toBe(false); xhr.dispatchEvent(new Event('loadend'));
-    expect(ui.api.hasUploads()).toBe(false);
-  });
-  it('shares the in-flight count across fetch and XHR', async () => {
-    const qa = xhrFixture(); const ui = install(qa); const xhr = new qa.XMLHttpRequest();
-    xhr.open('POST', '/api/v1/files'); xhr.send();
-    const pending = Promise.withResolvers(); ui.native.mockReturnValueOnce(pending.promise);
-    const result = ui.window.fetch('/api/v1/files', { method: 'POST' });
-    xhr.dispatchEvent(new Event('loadend')); expect(ui.api.hasUploads()).toBe(true);
-    pending.resolve(envelope()); await result; expect(ui.api.hasUploads()).toBe(false);
-  });
+it('does not wrap XHR or inspect an in-flight fetch upload while changing a pin', async () => {
+  const xhr = xhrFixture(); const ui = install(xhr);
+  expect(xhr.XMLHttpRequest.prototype.open).toBe(xhr.open);
+  expect(xhr.XMLHttpRequest.prototype.send).toBe(xhr.send);
+  const pending = Promise.withResolvers(); const response = envelope();
+  const input = new Request(`${origin}/api/v1/files`, { method: 'POST', body: new FormData() });
+  const requestClone = vi.spyOn(input, 'clone'); const responseClone = vi.spyOn(response, 'clone');
+  ui.native.mockReturnValueOnce(pending.promise);
+  expect(ui.window.fetch(input)).toBe(pending.promise);
+  ui.api.setPinned(sourceId, true); expect(ui.pin).toHaveBeenCalledExactlyOnceWith(sourceId);
+  pending.resolve(response); expect(await pending.promise).toBe(response);
+  expect(ui.native).toHaveBeenCalledExactlyOnceWith(input);
+  expect(input.bodyUsed).toBe(false); expect(response.bodyUsed).toBe(false);
+  expect(requestClone).not.toHaveBeenCalled(); expect(responseClone).not.toHaveBeenCalled();
 });
 
 describe('official read and fork requests', () => {
   it('reads the exact source, forks once with empty JSON, and leaves source, route and preferences unchanged', async () => {
-    const ui = install({ stored: JSON.stringify([sourceId]) }); await ui.authorize();
+    const ui = install({ pinIds: [sourceId] }); await ui.authorize();
     const item = { id: sourceId, title: 'Source', metadata: { cwd: '/fixture/project' } };
     ui.native.mockResolvedValueOnce(envelope(item));
     const original = await ui.api.read(sourceId); const originalRecord = { ...ui.api.record(sourceId) };
@@ -293,39 +222,42 @@ describe('uncertain fork results and transport failures', () => {
   });
 });
 
-describe('official browser-local session pins', () => {
-  it('deduplicates pins and rereads before writes, preserving unrelated and concurrently added preferences', () => {
-    const ui = install({ stored: '["other","other"]' }); const listener = vi.fn(); ui.api.observe(listener);
-    expect(ui.api.pins()).toEqual(['other']); ui.values.set(storageKey, '["other","late-pin"]');
+describe('official session pins', () => {
+  it('reads validated IDs and delegates both actions without touching the old browser-stored pins', () => {
+    const ui = install({ pinIds: ['other', 'other', 'bad/id', null, 'x'.repeat(257)] });
+    const listener = vi.fn(); ui.api.observe(listener);
+    expect(ui.api.pins()).toEqual(['other']);
+    ui.pinState.ids = ['other', 'late-pin'];
     ui.api.setPinned(sourceId, true); expect(ui.api.pins()).toEqual(['other', 'late-pin', sourceId]);
     ui.api.setPinned('other', false); expect(ui.api.pins()).toEqual(['late-pin', sourceId]);
-    expect(ui.values.get('kimi-web.pinned-workspaces')).toBe('["workspace-other"]');
-    expect(ui.values.get('kimi-web.auth-token')).toBe('Bearer storage-must-not-be-read');
-    expect(ui.localStorage.setItem.mock.calls.map(([key]) => key)).toEqual([storageKey, storageKey]);
-    expect(ui.localStorage.getItem.mock.calls.every(([key]) => key === storageKey)).toBe(true);
+    expect(ui.pin).toHaveBeenCalledExactlyOnceWith(sourceId); expect(ui.unpin).toHaveBeenCalledExactlyOnceWith('other');
+    expect(ui.values.get(storageKey)).toBe('["stale-pin"]');
+    expect(ui.localStorage.getItem).not.toHaveBeenCalled(); expect(ui.localStorage.setItem).not.toHaveBeenCalled();
     expect(listener).toHaveBeenCalledTimes(2); expect(ui.native).not.toHaveBeenCalled();
   });
-  it.each(['{', '{}', '[null]', '["bad/id"]', JSON.stringify(['x'.repeat(257)])])(
-    'rejects malformed pins without overwriting browser data (%s)', (stored) => {
-      const ui = install({ stored }); const before = [...ui.values];
-      expect(() => ui.api.pins()).toThrow('storage'); expect(() => ui.api.setPinned(sourceId, true)).toThrow('storage');
-      expect(ui.localStorage.setItem).not.toHaveBeenCalled(); expect([...ui.values]).toEqual(before);
-    },
-  );
-  it.each(['getItem', 'setItem'])('reports unavailable storage on %s and preserves all preferences', (operation) => {
-    const ui = install({ stored: '["other"]' }); const before = [...ui.values]; const listener = vi.fn();
-    ui.api.observe(listener); ui.localStorage[operation].mockImplementationOnce(() => { throw new Error('fixture-denied'); });
-    expect(() => ui.api.setPinned(sourceId, true)).toThrow('storage');
-    expect([...ui.values]).toEqual(before); expect(listener).not.toHaveBeenCalled();
+  it('does not allow writes without an official store or valid row ID', () => {
+    const ui = install({ connected: false, pinIds: ['other'] });
+    expect(ui.api.canPin()).toBe(false); expect(ui.api.pins()).toEqual([]);
+    expect(() => ui.api.setPinned(sourceId, true)).toThrow('unavailable');
+    ui.connect(); expect(ui.api.canPin()).toBe(true);
+    expect(() => ui.api.setPinned('../other', false)).toThrow('identity');
+    expect(ui.pin).not.toHaveBeenCalled(); expect(ui.unpin).not.toHaveBeenCalled();
+    expect(ui.localStorage.setItem).not.toHaveBeenCalled(); expect(ui.native).not.toHaveBeenCalled();
   });
-  it('notifies only official pin storage changes and refuses invalid IDs without touching storage', () => {
-    const ui = install(); const listener = vi.fn(); ui.api.observe(listener);
-    for (const key of ['kimi-web.pinned-workspaces', storageKey, null]) {
-      ui.window.dispatchEvent(Object.assign(new Event('storage'), { key }));
-    }
-    expect(listener).toHaveBeenCalledTimes(2);
-    expect(() => ui.api.setPinned('../other', true)).toThrow('identity');
-    expect(ui.localStorage.getItem).not.toHaveBeenCalled(); expect(ui.localStorage.setItem).not.toHaveBeenCalled();
+  it('notifies for official preference updates, not stale local storage events', () => {
+    const ui = install({ connected: false, pinIds: ['other'] }); const listener = vi.fn(); ui.api.observe(listener);
+    ui.connect(); expect(listener).toHaveBeenCalledOnce();
+    ui.window.dispatchEvent(Object.assign(new Event('storage'), { key: storageKey }));
+    expect(listener).toHaveBeenCalledOnce();
+    ui.pinState.ids = ['synced']; ui.api.pinsChanged();
+    expect(ui.api.pins()).toEqual(['synced']); expect(listener).toHaveBeenCalledTimes(2);
+  });
+  it('reports a synchronous native failure without another write or claiming a changed state', () => {
+    const ui = install({ pinIds: ['other'] }); const listener = vi.fn(); ui.api.observe(listener);
+    ui.pin.mockImplementationOnce(() => { throw new Error('fixture-denied'); });
+    expect(() => ui.api.setPinned(sourceId, true)).toThrow('pin');
+    expect(ui.api.pins()).toEqual(['other']); expect(listener).not.toHaveBeenCalled();
+    expect(ui.pin).toHaveBeenCalledExactlyOnceWith(sourceId); expect(ui.localStorage.setItem).not.toHaveBeenCalled();
   });
 });
 
@@ -345,7 +277,7 @@ describe('bounded observation of pinned session metadata', () => {
     ['v2 flat', '/api/v2/sessions?view=flat', { items: [pinnedV2, unpinned] }],
     ['v2 grouped', '/api/v2/sessions?view=by_workspace', { groups: [{ workspace, sessions: [pinnedV2, unpinned] }] }],
   ])('projects only pinned ID, title and cwd from %s while leaving native bodies readable', async (_, url, data) => {
-    const ui = install({ stored: '["pin-1"]' }); const listener = vi.fn(); ui.api.observe(listener);
+    const ui = install({ pinIds: ['pin-1'] }); const listener = vi.fn(); ui.api.observe(listener);
     const response = envelope(data); ui.native.mockResolvedValueOnce(response);
     expect(await ui.window.fetch(url)).toBe(response);
     await vi.waitFor(() => expect(ui.api.record('pin-1')).toEqual({ id: 'pin-1', title: 'Pinned', cwd: workspace.cwd }));
@@ -353,11 +285,11 @@ describe('bounded observation of pinned session metadata', () => {
     expect(ui.api.record(unpinned.id)).toBeUndefined(); expect(listener).toHaveBeenCalledTimes(1);
     ui.native.mockResolvedValueOnce(envelope(data)); await ui.window.fetch(url); await tick();
     expect(listener).toHaveBeenCalledTimes(1); expect(ui.localStorage.setItem).not.toHaveBeenCalled();
-    expect(ui.localStorage.getItem.mock.calls.every(([key]) => key === storageKey)).toBe(true);
+    expect(ui.localStorage.getItem).not.toHaveBeenCalled();
     expect(ui.native).toHaveBeenCalledTimes(2);
   });
   it('does not replace local pinned metadata with a remote session sharing its ID', async () => {
-    const ui = install({ stored: '["pin-1"]' });
+    const ui = install({ pinIds: ['pin-1'] });
     ui.native.mockResolvedValueOnce(envelope({ items: [{ ...pinnedV1, host_id: 'fictional-remote' }],
       total: 1, has_more: false }));
     await ui.window.fetch('/api/v1/sessions?archived=false&hosts=include'); await tick();
@@ -368,7 +300,7 @@ describe('bounded observation of pinned session metadata', () => {
     expect(ui.api.record('pin-1')).toBeUndefined(); expect(ui.native).toHaveBeenCalledTimes(2);
   });
   it('uses last_prompt or the exact ID as display fallbacks without caching other session fields', async () => {
-    const ui = install({ stored: '["pin-1","pin-2"]' });
+    const ui = install({ pinIds: ['pin-1', 'pin-2'] });
     ui.native.mockResolvedValueOnce(envelope({ items: [
       { id: 'pin-1', meta: { last_prompt: 'Fixture prompt' }, workspace },
       { id: 'pin-2', title: 42, transcript: ['not-cached'] }, { id: 'bad/id', title: 'Invalid' },
@@ -384,7 +316,7 @@ describe('bounded observation of pinned session metadata', () => {
     ['/api/v1/sessions?archived=true&fields=id,archived', 'GET'],
     ['/api/v1/sessions/pin-1/agents/main/turns', 'GET'],
   ])('never clones transcript, mutation or cross-origin responses (%s %s)', async (url, method) => {
-    const ui = install({ stored: '["pin-1"]' }); const response = envelope({ items: [pinnedV2] });
+    const ui = install({ pinIds: ['pin-1'] }); const response = envelope({ items: [pinnedV2] });
     const clone = vi.spyOn(response, 'clone'); ui.native.mockResolvedValueOnce(response);
     expect(await ui.window.fetch(url, { method })).toBe(response); await tick();
     expect(clone).not.toHaveBeenCalled(); expect(ui.api.record('pin-1')).toBeUndefined();
@@ -399,15 +331,14 @@ describe('pin observation response and storage failures', () => {
     ['foreign response', () => at(envelope({ items: [pinnedV2] }), 'https://other.invalid/api/v2/sessions')],
     ['invalid JSON', () => new Response('not json')],
   ])('does not cache metadata from %s', async (_, respond) => {
-    const ui = install({ stored: '["pin-1"]' }); const listener = vi.fn(); ui.api.observe(listener);
+    const ui = install({ pinIds: ['pin-1'] }); const listener = vi.fn(); ui.api.observe(listener);
     const response = respond(); ui.native.mockResolvedValueOnce(response);
     expect(await ui.window.fetch('/api/v2/sessions')).toBe(response); await tick();
     expect(ui.api.record('pin-1')).toBeUndefined(); expect(listener).not.toHaveBeenCalled();
     expect(ui.localStorage.setItem).not.toHaveBeenCalled();
   });
-  it('keeps native fetch successful when pin storage is unreadable', async () => {
-    const ui = install({ stored: '["pin-1"]' }); const response = envelope({ items: [pinnedV2] });
-    ui.localStorage.getItem.mockImplementation(() => { throw new Error('fixture-denied'); });
+  it('keeps native fetch successful when the official pin store is unavailable', async () => {
+    const ui = install({ connected: false }); const response = envelope({ items: [pinnedV2] });
     ui.native.mockResolvedValueOnce(response);
     expect(await ui.window.fetch('/api/v1/sessions')).toBe(response); await tick();
     expect(ui.api.record('pin-1')).toBeUndefined(); expect(response.bodyUsed).toBe(false);
@@ -451,8 +382,7 @@ describe('session action localized failure messages', () => {
     const ui = install();
     for (const [code, english, chinese] of [
       ['auth', 'Authorization', '授权'], ['identity', 'selected session', '所选会话'],
-      ['storage', 'browser storage permissions', '存储权限'], ['busy', 'session is running', '仍在运行'],
-      ['uploading', 'Attachments are still preparing', '等上传完成'],
+      ['pin', 'pinned status', '置顶状态'], ['busy', 'session is running', '仍在运行'],
       ['occupied', 'Another process', '其他进程'], ['unavailable', 'does not support', '不支持'],
       ['unknown', 'fork result is unknown', '分叉结果'], ['connection', 'Check the connection', '检查连接'],
       ['pending', 'already in progress', '正在分叉'], ['failed', 'original session was not replaced', '原会话未被替换'],

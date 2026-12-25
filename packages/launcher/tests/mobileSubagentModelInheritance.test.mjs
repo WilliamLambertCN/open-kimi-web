@@ -5,22 +5,7 @@ import { cleanup, current, fixtureConfig, install, open, response } from './test
 afterEach(cleanup);
 
 describe('mobile subagent inheritance', () => {
-  it.each([
-    ['en', 'This Kimi version cannot restore inheritance on the web; use the official CLI config.'],
-    ['zh', '当前 Kimi 版本不支持在网页恢复跟随主模型；请通过官方 CLI 配置调整。'],
-  ])('explains unsupported clearing in %s without an obsolete version or an invalid merge', async (locale, message) => {
-    const ui = await install({ locale, section: { defaultModel: 'fixture/fast', defaultEffort: 'medium' } });
-    await open(ui);
-    ui.select('');
-    expect(ui.query('status').textContent).toBe(message);
-    expect(ui.query('overlay').textContent).not.toContain('2.1.1');
-    expect(ui.query('save').disabled).toBe(true);
-    ui.query('save').click();
-    await ui.settled();
-    expect(ui.posts).toEqual([]);
-    expect(ui.getConfig().secondary_model.defaultModel).toBe('fixture/fast');
-  });
-  it.each([['en', '2.5.2'], ['zh', '2.5.2'], ['en', '2.8.0'], ['zh', '2.8.0']])(
+  it.each([['en', '2.5.2'], ['zh', '2.8.0'], ['en', '2.9.1'], ['zh', '9.9.9'], ['en', null]])(
     'restores inheritance through native null in %s on %s', async (locale, version) => {
       const section = { defaultModel: 'fixture/fast', defaultEffort: 'medium', models: { 'fixture/fast': 'Pool' } };
       const ui = await install({ locale, version, section });

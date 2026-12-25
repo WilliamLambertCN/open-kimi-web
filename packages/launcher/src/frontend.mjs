@@ -198,14 +198,14 @@ function printMetricsStatus(launcher, log, warn) {
 }
 
 function printStreamingStatus(launcher, log, warn) {
-  if (launcher.streamingState === 'active') log('streaming display: active (official 2.6.3 structure verified)');
+  if (launcher.streamingState === 'active') log('streaming display: active (legacy structure verified)');
   else if (launcher.streamingState && launcher.streamingState !== 'disabled') {
     warn('streaming display: unavailable; original rendering retained');
   }
 }
 
 function printModelThinkingStatus(launcher, log, warn) {
-  if (launcher.modelThinkingState === 'active') log('model switching: preserves supported session thinking effort');
+  if (launcher.modelThinkingState === 'active') log('model switching: thinking effort enhancement active');
   else if (launcher.modelThinkingState && launcher.modelThinkingState !== 'disabled') {
     warn('model switching: structure not verified; original thinking behavior retained');
   }

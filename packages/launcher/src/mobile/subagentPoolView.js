@@ -1,6 +1,8 @@
 {
   const shared = window.__okwMobileSubagentView;
   const { text, attr } = shared;
+  const [strongZh, fastZh] = window.__okwSubagentDescriptionPresets('zh');
+  const [strongEn, fastEn] = window.__okwSubagentDescriptionPresets('en');
   const copy = () => window.__okwLocale?.current() === 'zh' ? {
     title: '子代理候选池', manage: '管理候选池', entry: '候选模型与选择说明',
     entryHint: '为主代理配置可选模型，并说明各自适合的任务。',
@@ -10,9 +12,8 @@
     count: (count) => `${count} 个候选`, addedCount: (count) => `本次新增 ${count} 个`,
     default: '默认候选', setDefault: '设为默认候选', description: '给主代理的选择说明', noDescription: '未填写说明',
     placeholder: '说明该模型擅长什么、何时使用，以及速度或能力方面的取舍…',
-    templates: '填入常用说明（可继续修改）', strong: '大哥 · 难题攻坚', fast: '小弟 · 快速执行',
-    strongText: '适合复杂推理、疑难排查和方案审查；能力较强但响应较慢，简单执行任务优先交给更快的候选。',
-    fastText: '适合目标明确的简单实现、批量修改与整理；执行较快但复杂推理能力有限，遇到难题及时交给更强的候选。',
+    templates: '填入常用说明（可继续修改）', strong: strongZh.label, fast: fastZh.label,
+    strongText: strongZh.text, fastText: fastZh.text,
     openFailed: '候选池未能打开，请重试。',
     add: '添加候选模型', back: '完成选取', choose: '从已配置模型中选择',
     chooseHint: '可连续选择多个模型；再次选择可撤销本次新增。',
@@ -46,11 +47,8 @@
     description: 'Selection description for the main agent', noDescription: 'No description yet',
     placeholder: 'Describe suitable tasks, strengths, and speed or reasoning trade-offs…',
     templates: 'Use a description template, then edit it',
-    strong: 'Big brother · Hard problems', fast: 'Little brother · Fast tasks',
-    strongText: 'Use for complex reasoning, difficult debugging, and design review. Stronger but slower; ' +
-      'prefer a faster candidate for simple execution tasks.',
-    fastText: 'Use for well-defined simple implementations, batch edits, and organization. ' +
-      'Fast but weaker at complex reasoning; hand difficult problems to a stronger candidate.',
+    strong: strongEn.label, fast: fastEn.label,
+    strongText: strongEn.text, fastText: fastEn.text,
     openFailed: 'The model pool could not open. Please try again.',
     add: 'Add candidates', back: 'Done selecting', choose: 'Choose from configured models',
     chooseHint: 'Select as many models as you need. Select an addition again to undo it.',

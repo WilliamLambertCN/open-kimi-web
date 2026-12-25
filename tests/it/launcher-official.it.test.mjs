@@ -215,8 +215,8 @@ function verifyChatEnhancementOrder(indexText) {
   expect(indexText).toContain('/__open-kimi-mobile/mobileWorkspaceSort.css');
   expect(indexText.indexOf('mobileWorkspaceSort.js')).toBeGreaterThan(indexText.indexOf('workspaceSortDefault.js'));
   expect(indexText.indexOf('mobileWorkspaceSort.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
-  const subagentScripts = ['effortOrder.js', 'mobileSubagentModelApi.js', 'mobileSubagentModelView.js', 'mobileSubagentModel.js',
-    'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js'];
+  const subagentScripts = ['effortOrder.js', 'mobileSubagentModelApi.js', 'mobileSubagentModelView.js',
+    'subagentDescriptionPresets.js', 'mobileSubagentModel.js', 'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js'];
   for (const name of subagentScripts) {
     expect(indexText).toContain(`/__open-kimi-mobile/${name}`);
     expect(indexText.indexOf(name)).toBeLessThan(indexText.indexOf('<script type="module"'));
@@ -290,9 +290,9 @@ const PRESENTATION_ASSETS = [
   'sessionActionsApi.js', 'desktopSessionMenu.js', 'desktopSessionMenu.css', 'mobileSessionMenu.js', 'mobileSessionMenu.css',
   'desktopSessionView.js', 'desktopSessionView.css',
   'mobileSubagentModelApi.js', 'mobileSubagentModelView.js', 'mobileSubagentModel.js', 'mobileSubagentModel.css',
-  'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js', 'subagentPool.css',
-  'forkTitleGuard.js', 'imagePreviewGuard.js', 'workspaceVideoPreview.js', 'workspaceVideoPreview.css',
-  'tabFeedback.js', 'tabFeedback.css', 'sideChatScroll.js',
+  'subagentPoolApi.js', 'subagentDescriptionPresets.js', 'subagentPoolView.js', 'subagentPool.js', 'subagentPool.css',
+  'modelControls.js', 'modelControls.css', 'forkTitleGuard.js', 'imagePreviewGuard.js',
+  'workspaceVideoPreview.js', 'workspaceVideoPreview.css', 'tabFeedback.js', 'tabFeedback.css', 'sideChatScroll.js',
   'notificationPermission.js', 'completionModal.css', 'completionModal.js', 'questionCardLayout.js', 'presentation.js',
   'sessionSize.js', 'sessionSize.css', 'messageTimestamps.js', 'messageTimestamps.css', 'chatWidth.css',
   'mobileConversationTocMetadata.js', 'conversationMetadata.js',
@@ -402,7 +402,7 @@ describe('official mode end-to-end', () => {
       expect(indexText.indexOf('tabFeedback.js')).toBeGreaterThan(-1);
       expect(indexText.indexOf('tabFeedback.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
       expect(indexText).toContain('/__open-kimi-mobile/tabFeedback.css');
-      expect(indexText).not.toContain('/__open-kimi-mobile/sideChatScroll.js');
+      expect(indexText).toContain('/__open-kimi-mobile/sideChatScroll.js');
       expect(indexText.indexOf('notificationPermission.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
       expect(indexText.indexOf('completionModal.js')).toBeLessThan(indexText.indexOf('<script type="module"'));
       expect(indexText.indexOf('questionCardLayout.js')).toBeLessThan(indexText.indexOf('<script type="module"'));

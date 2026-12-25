@@ -62,7 +62,6 @@ describe('official image preview dimensions', () => {
   });
 
   it.each([
-    [source, '2.7.3'], [source, '2.8.0-rc.1'], [source, '2.8.1'],
     [source.replace('__name:"MediaLightbox"', '__name:"Other"'), '2.7.2'],
     [source + source, '2.7.2'], [source + source, '2.8.0'],
     [source.replace('metadata(media)??await probe', 'metadata(media)||await probe'), '2.7.2'],

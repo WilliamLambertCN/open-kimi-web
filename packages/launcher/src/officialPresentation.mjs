@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import packageInfo from '../package.json' with { type: 'json' };
-import { isBundleVersion } from './officialBundle.mjs';
 import { sendResponse } from './responseCompression.mjs';
 
 const PREFIX = '/__open-kimi-mobile/';
 const APP_VERSION = packageInfo.version;
-const SUBAGENT_SCRIPTS = ['mobileSubagentModelApi.js', 'mobileSubagentModelView.js', 'mobileSubagentModel.js',
-  'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js'];
+const LEGACY_POOL_SCRIPTS = ['mobileSubagentModel.js', 'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js'];
+const SUBAGENT_SCRIPTS = ['mobileSubagentModelApi.js', 'mobileSubagentModelView.js', 'subagentDescriptionPresets.js',
+  ...LEGACY_POOL_SCRIPTS];
+const MODEL_CONTROLS_SCRIPT = 'modelControls.js';
+const MODEL_CONTROLS_STYLE = 'modelControls.css';
 const LOCALE_SCRIPTS = ['locale.js', 'usageLocale.js', 'providerLocale.js'];
 const NAVIGATION_SCRIPTS = ['navigationApi.js', 'navigationWorkspaceApi.js', 'navigationFolderApi.js', 'navigationFolder.js',
   'navigationSearchView.js', 'navigationSearch.js', 'navigationWorkspace.js', 'navigation.js',
@@ -46,6 +48,8 @@ const FILES = new Map([
   ['touchTooltip.js', 'text/javascript; charset=utf-8'],
   ['effortOrder.js', 'text/javascript; charset=utf-8'],
   ...SUBAGENT_SCRIPTS.map((name) => [name, 'text/javascript; charset=utf-8']),
+  [MODEL_CONTROLS_SCRIPT, 'text/javascript; charset=utf-8'],
+  [MODEL_CONTROLS_STYLE, 'text/css; charset=utf-8'],
   ...NAVIGATION_SCRIPTS.map((name) => [name, 'text/javascript; charset=utf-8']),
   ['navigation.css', 'text/css; charset=utf-8'],
   ['navigationFolder.css', 'text/css; charset=utf-8'],
@@ -105,6 +109,7 @@ const SCRIPTS = [
   'touchTooltip.js',
   'effortOrder.js',
   ...SUBAGENT_SCRIPTS,
+  MODEL_CONTROLS_SCRIPT,
   ...NAVIGATION_SCRIPTS,
   'foldingDefaults.js',
   'workspaceSortDefault.js',
@@ -165,6 +170,7 @@ const STYLES = [
   'workspaceVideoPreview.css',
   'mobileConversationToc.css',
   'mobileProviderSettings.css',
+  MODEL_CONTROLS_STYLE,
 ];
 
 // Serve the presentation layer from the installed launcher, so existing
@@ -193,22 +199,23 @@ export async function servePresentationAsset(req, res) {
   return true;
 }
 
-function hasNativeSideChatScroll(version) {
-  if (!isBundleVersion(version)) return false;
-  const [release, prerelease] = version.split('+')[0].split('-');
-  const [major, minor, patch] = release.split('.').map(Number);
-  if (major !== 2) return major > 2;
-  if (minor !== 3) return minor > 3;
-  return patch > 0 || prerelease === undefined;
+function presentationScripts({ ordinalTurns, nativeSideScroll, nativeArchiveDelete, nativeSecondaryPool, globalModelThinking }) {
+  const excluded = new Set([ordinalTurns ? 'mobileConversationTocMetadata.js' : 'conversationMetadata.js']);
+  if (nativeSideScroll) excluded.add('sideChatScroll.js');
+  if (ordinalTurns) excluded.add('foldingDefaults.js');
+  if (nativeArchiveDelete) excluded.add('archivedSessionDelete.js');
+  if (nativeSecondaryPool) LEGACY_POOL_SCRIPTS.forEach((name) => excluded.add(name));
+  if (!nativeSecondaryPool && !globalModelThinking) excluded.add(MODEL_CONTROLS_SCRIPT);
+  return SCRIPTS.filter((name) => !excluded.has(name));
 }
 
-export function addMobilePresentation(html, { officialWebVersion, requestMetricsState, poolFileEdit, hasSubagentDefault } = {}) {
-  const conversation = ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(officialWebVersion);
-  const excluded = new Set([conversation ? 'mobileConversationTocMetadata.js' : 'conversationMetadata.js']);
-  if (hasNativeSideChatScroll(officialWebVersion)) excluded.add('sideChatScroll.js');
-  if (conversation) excluded.add('foldingDefaults.js');
-  if (['2.7.2', '2.8.0'].includes(officialWebVersion)) excluded.add('archivedSessionDelete.js');
-  const scriptNames = SCRIPTS.filter((name) => !excluded.has(name));
+function presentationStyles({ nativeSecondaryPool, globalModelThinking }) {
+  if (nativeSecondaryPool || globalModelThinking) return STYLES;
+  return STYLES.filter((name) => name !== MODEL_CONTROLS_STYLE);
+}
+
+export function addMobilePresentation(html, { capabilities = {}, requestMetricsState, poolFileEdit, hasSubagentDefault } = {}) {
+  const scriptNames = presentationScripts(capabilities);
   const metricsMeta = ['active', 'incompatible-bundle', 'unavailable-bundle'].includes(requestMetricsState)
     ? `<meta name="open-kimi-web-request-metrics" content="${requestMetricsState}">\n` : '';
   const poolMeta = poolFileEdit ? '<meta name="okw-pool-file-edit" content="1">\n' : '';
@@ -220,7 +227,8 @@ export function addMobilePresentation(html, { officialWebVersion, requestMetrics
   const withScript = moduleTag.test(original)
     ? original.replace(moduleTag, (tag) => `${scripts}${tag}`)
     : original.replace('</head>', `${scripts}</head>`);
-  const styles = STYLES.map((name) => `<link rel="stylesheet" href="${PREFIX}${name}">`).join('\n') + '\n';
+  const styles = presentationStyles(capabilities)
+    .map((name) => `<link rel="stylesheet" href="${PREFIX}${name}">`).join('\n') + '\n';
   const install = [
     `<link rel="icon" type="image/png" sizes="192x192" href="${PREFIX}icons/app-192.png">`,
     `<link rel="manifest" href="${PREFIX}manifest.webmanifest">`,

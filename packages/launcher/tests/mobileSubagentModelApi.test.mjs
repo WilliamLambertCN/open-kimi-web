@@ -50,12 +50,12 @@ describe('subagent config wire and patch semantics', () => {
     expect(section.models).toEqual({ 'fixture/slow': 'Preserve me' });
     expect(api.patchFor(section, { model: 'fixture/slow', effort: '' }, models)).toBeNull();
   });
-  it('does not pretend an empty model selection can clear a merged model', () => {
+  it('clears the entire independent section with native null, and does not write when already inherited', () => {
     const { api } = install();
     const choice = { model: '', effort: '' };
     expect(api.patchFor(undefined, choice, [])).toBeNull();
     for (const section of [{ defaultModel: 'fixture/fast' }, { model: 'fixture/fast' }, { models: {} }]) {
-      expect(() => api.patchFor(section, choice, [])).toThrow('cannotFollow');
+      expect(api.patchFor(section, choice, [])).toEqual({ secondary_model: null });
     }
   });
   it('uses actual config aliases and catalog snake-case metadata, not provider IDs guessed from labels', () => {
@@ -135,87 +135,45 @@ describe('subagent model metadata and effort compatibility', () => {
   });
 });
 
-describe('subagent 2.5.2 inheritance reset', () => {
+describe('subagent inheritance reset', () => {
   const follow = { model: '', effort: '' };
   const section = { defaultModel: 'fixture/fast', models: { 'fixture/fast': 'Retained pool' } };
-  it.each(['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0', '2.8.1'])('enables native null only for verified %s', async (version) => {
+  it.each(['2.9.1', '3.0.0-rc.1', undefined])('uses the official response after clearing (label=%s)', async (version) => {
     const ui = install();
     ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: version }));
-    await ui.authorize();
-    expect(ui.api.patchFor(section, follow, [])).toEqual({ secondary_model: null });
-    expect(ui.nativeFetch).toHaveBeenCalledTimes(1);
-    ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: '2.4.1' }));
-    await ui.authorize();
-    expect(() => ui.api.patchFor(section, follow, [])).toThrow('cannotFollow');
-  });
-  it.each(['2.5.1', '2.5.3', '2.5.2-modified', '2.6.2', '2.6.1-rc.1', '2.8.1-rc.1', '2.8.0-rc.1', undefined])(
-    'keeps %s fail-closed', async (version) => {
-      const ui = install();
-      ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: version }));
-      await ui.authorize();
-      expect(() => ui.api.patchFor(section, follow, [])).toThrow('cannotFollow');
-    });
-  it('ignores external, failed, malformed and redirected metadata', async () => {
-    const ui = install();
-    const valid = () => envelope({ server_version: '2.5.2' });
-    ui.nativeFetch.mockResolvedValueOnce(valid());
-    await ui.authorize('https://elsewhere.test/api/v1/meta');
-    expect(() => ui.api.patchFor(section, follow, [])).toThrow('cannotFollow');
-    const redirected = valid();
-    Object.defineProperty(redirected, 'redirected', { value: true });
-    for (const response of [new Response('{}', { status: 503 }), new Response('bad JSON'), redirected]) {
-      ui.nativeFetch.mockResolvedValueOnce(valid());
-      await ui.authorize();
-      ui.nativeFetch.mockResolvedValueOnce(response);
-      await ui.authorize();
-      expect(() => ui.api.patchFor(section, follow, [])).toThrow('cannotFollow');
-    }
-  });
-  it('verifies an omitted secondary section without changing the main model', async () => {
-    const ui = install();
-    ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: '2.5.2' }));
     await ui.authorize();
     const cleared = config(undefined);
     delete cleared.secondary_model;
     ui.nativeFetch.mockResolvedValueOnce(envelope(config(section))).mockResolvedValueOnce(envelope({ items: [] }))
       .mockResolvedValueOnce(envelope(cleared));
     await expect(ui.api.save(follow, undefined, section)).resolves.toMatchObject({ section: undefined });
+    expect(ui.nativeFetch.mock.calls.slice(1).map(([url, options]) => [url, options.method ?? 'GET'])).toEqual([
+      ['/api/v1/config', 'GET'], ['/api/v1/models', 'GET'], ['/api/v1/config', 'POST'],
+    ]);
     expect(JSON.parse(ui.nativeFetch.mock.calls.at(-1)[1].body)).toEqual({ secondary_model: null });
     expect(cleared.default_model).toBe('fixture/main');
     expect(() => ui.api.verifySaved(config({ models: {} }), follow)).toThrow('saveMismatch');
   });
 });
 
-describe('2.6 ordinary primary alias', () => {
-  it.each(['2.6.0', '2.6.1', '2.7.2', '2.8.0'])('keeps primary selectable on %s without force', async (version) => {
-    const ui = install();
-    const configured = { models: { primary: { provider: 'fixture', model: 'actual-model', displayName: 'Real primary' } } };
-    const catalog = { items: [{ model: 'primary', display_name: 'Primary alias' }] };
-    expect(ui.api.modelsFor(configured, catalog)).toEqual([]);
-    ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: version })); await ui.authorize();
-    const models = ui.api.modelsFor(configured, catalog);
+describe('primary as an ordinary model alias', () => {
+  const configured = { models: { primary: { provider: 'fixture', model: 'actual-model', displayName: 'Real primary' } } };
+  const catalog = { items: [{ model: 'primary', provider: 'fixture', display_name: 'Primary alias' }] };
+  it('uses the alias only when config and the authoritative catalog agree, without sending force', () => {
+    const { api } = install();
+    const models = api.modelsFor(configured, catalog);
     expect(models).toMatchObject([{ id: 'primary', provider: 'fixture', modelId: 'actual-model' }]);
-    expect(ui.api.patchFor(undefined, { model: 'primary', effort: '' }, models))
+    expect(api.patchFor(undefined, { model: 'primary', effort: '' }, models))
       .toEqual({ secondary_model: { defaultModel: 'primary', defaultEffort: '' } });
-    ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: '2.5.2' })); await ui.authorize();
-    expect(ui.api.modelsFor(configured, catalog)).toEqual([]);
   });
-});
-
-describe('unverified primary aliases', () => {
-  it.each(['2.8.1', '2.8.0-rc.1', '3.0.0', undefined])('revokes primary alias support for %s', async (version) => {
-    const ui = install();
-    const configured = { models: { primary: { provider: 'fixture', model: 'actual-primary' } } };
-    ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: '2.8.0' })); await ui.authorize();
-    expect(ui.api.modelsFor(configured, { items: [] })).toHaveLength(1);
-    ui.nativeFetch.mockResolvedValueOnce(envelope({ server_version: version })); await ui.authorize();
-    const models = ui.api.modelsFor(configured, { items: [] });
-    expect(models).toEqual([]);
-    expect(() => ui.api.patchFor(undefined, { model: 'primary', effort: '' }, models)).toThrow('modelMissing');
-    const clear = () => ui.api.patchFor({ defaultModel: 'primary' }, { model: '', effort: '' }, models);
-    if (version === '2.8.1') expect(clear()).toEqual({ secondary_model: null });
-    else expect(clear).toThrow('cannotFollow');
-  });
+  it.each([[configured, { items: [] }], [{}, catalog],
+    [configured, { items: [{ model: 'primary', provider: 'another-provider' }] }]])(
+    'never presents an unconfirmed or reserved placeholder as a model (%#)', (config, catalog) => {
+      const { api } = install();
+      const models = api.modelsFor(config, catalog);
+      expect(models).toEqual([]);
+      expect(() => api.patchFor(undefined, { model: 'primary', effort: '' }, models)).toThrow('modelMissing');
+    });
 });
 
 describe('subagent authenticated API', () => {

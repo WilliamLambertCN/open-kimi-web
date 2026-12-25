@@ -137,8 +137,8 @@ describe('native archive action', () => {
     const listPath = '/api/v1/sessions?archived=true';
     const local = { id: 'local', workspace_id: 'local-work', cwd: '/work', title: 'Archived title', archived: true,
       archived_at: '2026-09-08T12:34:00.000Z', activity: 'idle' };
-    const ui = install({ allScripts: true, officialWebVersion: '2.7.2', listPath, rowScope: 'sidebar',
-      archivePage: { items: [local], total: 1, has_more: false } });
+    const ui = install({ allScripts: true, capabilities: { nativeArchiveDelete: true, ordinalTurns: true },
+      listPath, rowScope: 'sidebar', archivePage: { items: [local], total: 1, has_more: false } });
     await loadArchived(ui);
     expect(ui.sidebarButton()).toBeNull();
     ui.view.document.querySelector('.se .t').click();
@@ -374,7 +374,8 @@ describe('unified v1 archive observer convergence', () => {
     const archivePage = grouped ? { groups: [{ workspace_id: 'workspace_fixture', sessions: [item], total: 1 }],
       total: 1, has_more: false } : { items: [item], total: 1, has_more: false };
     const listPath = `/api/v1/sessions?archived=true${grouped ? '&view=by_workspace&group_page_size=5' : ''}`;
-    const ui = install({ allScripts: true, officialWebVersion: '2.7.2', archivePage, listPath, extraMessages: 100 });
+    const ui = install({ allScripts: true, capabilities: { nativeArchiveDelete: true, ordinalTurns: true },
+      archivePage, listPath, extraMessages: 100 });
     await loadArchived(ui);
     expect(ui.archiveButton()).toBeNull(); expect(ui.sidebarButton()).toBeNull();
     await expectSettled(ui);

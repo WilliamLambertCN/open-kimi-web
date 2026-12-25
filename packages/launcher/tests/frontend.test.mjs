@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ vi.mock('../src/officialBundle.mjs', async (importOriginal) => {
 import { createCronRouteService } from '../src/cron/routes.mjs';
 import { createLauncherWithRetry, PORT_RETRY_ATTEMPTS, startFrontend } from '../src/frontend.mjs';
 import { ensureOfficialBundle } from '../src/officialBundle.mjs';
+import { builtInSideScroll } from './testkit/officialWebCapabilities.mjs';
 
 const baseOpts = (over = {}) => ({
   target: 'http://127.0.0.1:1',
@@ -238,25 +239,30 @@ describe('startFrontend web directory resolution', () => {
 
 describe('startFrontend official presentation version', () => {
   it.each([
+    ['2.1.1', undefined, '2.1.1', false],
+    ['2.2.0', undefined, '2.2.0', false],
+    ['2.3.1', undefined, '2.3.1', true],
+    ['2.4.1', undefined, '2.4.1', true],
+    ['2.6.0', undefined, '2.6.0', true],
+    ['2.6.1', undefined, '2.6.1', true],
+    ['2.7.2', undefined, '2.7.2', true],
+    ['2.8.0', undefined, '2.8.0', true],
+    [undefined, undefined, '2.8.0', true],
+    ['2.8.0', '2.7.2', '2.7.2', true],
+    ['2.3.1', '2.2.0', '2.2.0', false],
+    ['2.1.1', '2.3.1', '2.3.1', true],
+    ['2.4.1', '2.2.0', '2.2.0', false],
+    ['2.1.1', '2.4.1', '2.4.1', true],
     ['2.1.1', undefined, '2.1.1', true],
-    ['2.2.0', undefined, '2.2.0', true],
-    ['2.3.1', undefined, '2.3.1', false],
-    ['2.4.1', undefined, '2.4.1', false],
-    ['2.6.0', undefined, '2.6.0', false],
-    ['2.6.1', undefined, '2.6.1', false],
-    ['2.7.2', undefined, '2.7.2', false],
-    ['2.8.0', undefined, '2.8.0', false],
-    [undefined, undefined, '2.8.0', false],
-    ['2.8.0', '2.7.2', '2.7.2', false],
-    ['2.3.1', '2.2.0', '2.2.0', true],
-    ['2.1.1', '2.3.1', '2.3.1', false],
-    ['2.4.1', '2.2.0', '2.2.0', true],
-    ['2.1.1', '2.4.1', '2.4.1', false],
-  ])('resolves backend %s with pin %s as bundle %s, legacy guard=%s', async (
-    backendVersion, webVersion, expectedVersion, legacy,
+    ['2.9.1', undefined, '2.9.1', false],
+    ['9.9.9', undefined, '9.9.9', true],
+  ])('resolves backend %s with pin %s as bundle %s, native scroll=%s', async (
+    backendVersion, webVersion, expectedVersion, nativeScroll,
   ) => {
     const webDir = mkdtempSync(join(tmpdir(), 'frontend-bundle-version-'));
-    writeFileSync(join(webDir, 'index.html'), '<head><script type="module" src="/official.js"></script></head>');
+    mkdirSync(join(webDir, 'assets'));
+    writeFileSync(join(webDir, 'assets/official.js'), nativeScroll ? builtInSideScroll : 'void 0;');
+    writeFileSync(join(webDir, 'index.html'), '<head><script type="module" src="/assets/official.js"></script></head>');
     const paths = [];
     const backend = createServer((req, res) => {
       paths.push(req.url);
@@ -278,7 +284,7 @@ describe('startFrontend official presentation version', () => {
         const response = await fetch(`${launcher.url}${path}`);
         expect(response.status).toBe(200);
         const html = await response.text();
-        expect(html.includes('/__open-kimi-mobile/sideChatScroll.js')).toBe(legacy);
+        expect(html.includes('/__open-kimi-mobile/sideChatScroll.js')).toBe(!nativeScroll);
         expect(html).toContain('/__open-kimi-mobile/cron.js');
       }
       expect(paths).toEqual(webVersion ? [] : ['/api/v1/meta']);

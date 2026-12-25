@@ -196,7 +196,8 @@ describe('mobile subagent keyboard and input composition', () => {
     ui.key('ArrowUp');
     ui.key('Enter');
     expect(current(ui)).toBe('');
-    expect(ui.query('save').disabled).toBe(true);
+    expect(ui.query('save').disabled).toBe(false);
+    expect(ui.posts).toEqual([]);
     ui.key('ArrowDown');
     ui.key('ArrowDown');
     ui.key('Enter');

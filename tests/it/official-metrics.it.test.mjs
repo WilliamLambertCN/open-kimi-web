@@ -6,13 +6,9 @@ import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLauncher as launch } from '../../packages/launcher/src/serve.mjs';
 import { availableHttpPort } from '../testkit/httpPort.mjs';
-import { METRICS_ASSET_PREFIX as prefix, STREAMING_ASSET_PREFIX as streamingPrefix }
-  from '../../packages/launcher/src/officialRequestMetrics.mjs';
+import { legacyStreaming, nativeStreaming } from '../../packages/launcher/tests/testkit/officialStreaming.mjs';
 import { fixturePrelude, nativeTimingFixture } from '../../packages/launcher/tests/testkit/officialRequestMetrics.mjs';
-import { IMAGE_PREVIEW_ASSET_PREFIX as imagePrefix } from '../../packages/launcher/src/officialImagePreview.mjs';
-import { SESSION_MEDIA_ASSET_PREFIX as mediaPrefix } from '../../packages/launcher/src/officialSessionMedia.mjs';
 import { sessionMediaFixture } from '../../packages/launcher/tests/testkit/officialSessionMedia.mjs';
-import { MOBILE_PROVIDERS_ASSET_PREFIX as providersPrefix } from '../../packages/launcher/src/officialMobileProviders.mjs';
 import { mobileProvidersFixture } from '../../packages/launcher/tests/testkit/officialMobileProviders.mjs';
 
 const createLauncher = async (options) => launch({ ...options, port: await availableHttpPort() });
@@ -22,7 +18,19 @@ const source = fixturePrelude + nativeTimingFixture + '\nexport const preloads=[
 const html = '<html><head><script type="module" src="/assets/main.js"></script>' +
   '<link rel="stylesheet" href="/assets/main.css"></head><body>Fictional application</body></html>';
 const css = '@font-face{src:url(/assets/font.woff2)}.demo{background:url("./image.png")}';
-let root; let publicDir; let launcher;
+const oldEntry = '/__open-kimi-assets/step-metrics-v3/assets/main.js';
+const oldStreaming = '/__open-kimi-assets/streaming-v2/assets/main.js';
+let root; let publicDir; let launcher; let prefix;
+
+function assetPrefix(index) {
+  const result = index.match(/src="(\/__open-kimi-assets\/bundle-v1-[a-f0-9]{24})\/assets\/main\.js"/)?.[1];
+  expect(result).toBeDefined();
+  return result;
+}
+
+async function prefixOf(app) {
+  return assetPrefix(await (await fetch(app.url)).text());
+}
 
 function raw(path, { method = 'GET', headers = {} } = {}) {
   return new Promise((resolve, reject) => {
@@ -49,6 +57,7 @@ beforeAll(async () => {
   await symlink(outside, join(assets, 'external'), process.platform === 'win32' ? 'junction' : 'dir');
   launcher = await createLauncher({ publicDir, target: 'http://127.0.0.1:1', host: '127.0.0.1', port: 0,
     interfaces: {}, officialPresentation: true, officialWebVersion: '2.5.2' });
+  prefix = await prefixOf(launcher);
 });
 afterAll(async () => { await launcher?.close(); await rm(root, { recursive: true, force: true }); });
 
@@ -56,7 +65,7 @@ describe('official step metrics static delivery', () => {
   it('rewrites the entry and patches only the revisioned representation, leaving the official files unchanged', async () => {
     const index = await raw('/');
     expect(index.status).toBe(200);
-    expect(index.body.toString()).toContain(`src="${prefix}/assets/main.js"`);
+    expect(assetPrefix(index.body.toString())).toBe(prefix);
     expect(index.body.toString()).toContain(`href="${prefix}/assets/main.css"`);
     const original = await raw('/assets/main.js'); expect(original.body.toString()).toBe(source);
     const result = await raw(`${prefix}/assets/main.js?revision=fixture`); const text = result.body.toString();
@@ -116,25 +125,24 @@ describe('verified streaming activation', () => {
   it.each([false, true])('serves verified 2.6.3 streaming independently of metrics match=%s', async (withMetrics) => {
     const directory = join(root, withMetrics ? 'streaming-with-metrics' : 'streaming-only');
     await mkdir(join(directory, 'assets'), { recursive: true });
-    const streaming = 'const Markdown={__name:"Markdown"};const props={mode:"chat",final:x.value,' +
-      '"show-tooltips":!1,"smooth-streaming":y.streaming,"batch-rendering":z.value};';
-    const original = (withMetrics ? source : '') + streaming;
+    const original = (withMetrics ? source : '') + legacyStreaming;
     await writeFile(join(directory, 'index.html'), html); await writeFile(join(directory, 'assets/main.js'), original);
     await writeFile(join(directory, 'assets/part.js'), 'export const sample="fictional"');
     const other = await createLauncher({ publicDir: directory, target: 'http://127.0.0.1:1', host: '127.0.0.1', port: 0,
       interfaces: {}, officialPresentation: true, officialWebVersion: '2.6.3' });
     try {
       expect(other.requestMetricsState).toBe(withMetrics ? 'active' : 'incompatible-bundle');
-      expect(await (await fetch(other.url)).text()).toContain(`src="${streamingPrefix}/assets/main.js"`);
+      const revision = await prefixOf(other);
+      expect(revision).not.toBe(prefix);
       expect(await (await fetch(other.url + '/assets/main.js')).text()).toBe(original);
-      const module = await fetch(other.url + streamingPrefix + '/assets/main.js');
+      const module = await fetch(other.url + revision + '/assets/main.js');
       expect(module.status).toBe(200);
       const patched = await module.text(); expect(patched).toContain('"smooth-streaming":!1');
       expect(patched.includes('__okwTimingSlots')).toBe(withMetrics);
-      expect((await fetch(other.url + streamingPrefix + '/assets/part.js')).status).toBe(200);
-      expect((await fetch(other.url + prefix + '/assets/main.js')).status).toBe(404);
+      expect((await fetch(other.url + revision + '/assets/part.js')).status).toBe(200);
+      expect((await fetch(other.url + oldStreaming)).status).toBe(404);
       await writeFile(join(directory, 'assets/main.js'), original + 'changed');
-      expect((await fetch(other.url + streamingPrefix + '/assets/main.js')).status).toBe(500);
+      expect((await fetch(other.url + revision + '/assets/main.js')).status).toBe(500);
     } finally { await other.close(); }
   });
 });
@@ -149,11 +157,11 @@ describe('mobile provider settings delivery', () => {
       officialPresentation: true, officialWebVersion: version });
     try {
       const index = await (await fetch(app.url)).text();
-      expect(index).toContain(`src="${providersPrefix}/assets/main.js"`);
+      const revision = assetPrefix(index);
       const path = '/__open-kimi-mobile/mobileProviderSettings.css';
       expect(index).toContain(`rel="stylesheet" href="${path}"`);
       expect(await (await fetch(app.url + path)).text()).toContain('.okw-mobile-providers .okw-provider-model-field');
-      const script = await fetch(app.url + providersPrefix + '/assets/main.js');
+      const script = await fetch(app.url + revision + '/assets/main.js');
       expect(script.headers.get('cache-control')).toContain('immutable');
       const patched = await script.text();
       expect(patched).toContain('okw-mobile-providers-entry');
@@ -172,7 +180,7 @@ describe('mobile provider settings delivery', () => {
       officialPresentation: true, officialWebVersion: '2.8.1' });
     try {
       expect(await (await fetch(app.url)).text()).toContain('src="/assets/main.js"');
-      expect((await fetch(app.url + providersPrefix + '/assets/main.js')).status).toBe(404);
+      expect((await fetch(app.url + oldEntry)).status).toBe(404);
       expect(await (await fetch(app.url + '/assets/main.js')).text()).toBe(changed);
     } finally { await app.close(); }
   });
@@ -191,8 +199,8 @@ describe('verified image preview delivery', () => {
       interfaces: {}, officialPresentation: true, officialWebVersion: version });
     try {
       expect(other.imagePreviewState).toBe('active');
-      expect(await (await fetch(other.url)).text()).toContain(`src="${imagePrefix}/assets/main.js"`);
-      expect(await (await fetch(other.url + imagePrefix + '/assets/main.js')).text())
+      const revision = await prefixOf(other);
+      expect(await (await fetch(other.url + revision + '/assets/main.js')).text())
         .toContain('await probe(url,signal)??metadata(media)');
       expect(await (await fetch(other.url + '/assets/main.js')).text()).toBe(preview);
       expect(await readFile(join(directory, 'assets/main.js'), 'utf8')).toBe(preview);
@@ -210,15 +218,15 @@ describe('exact 2.7.2 session media delivery', () => {
       interfaces: {}, officialPresentation: true, officialWebVersion: '2.7.2' });
     try {
       expect(other.sessionMediaState).toBe('active');
-      expect(await (await fetch(other.url)).text()).toContain(`src="${mediaPrefix}/assets/main.js"`);
-      const fixed = await fetch(other.url + mediaPrefix + '/assets/main.js');
+      const revision = await prefixOf(other);
+      const fixed = await fetch(other.url + revision + '/assets/main.js');
       expect(fixed.status).toBe(200);
       const text = await fixed.text();
       expect(text).toContain('getFileDownloadUrl:"sessionSync"');
       expect(text).toContain('getSessionMediaUrl:"sessionSync"');
       expect(text).toContain('getSessionMediaBlob:"session"');
       expect(await (await fetch(other.url + '/assets/main.js')).text()).toBe(sessionMediaFixture);
-      expect((await fetch(other.url + imagePrefix + '/assets/main.js')).status).toBe(404);
+      expect((await fetch(other.url + oldEntry)).status).toBe(404);
       expect(await readFile(join(directory, 'assets/main.js'), 'utf8')).toBe(sessionMediaFixture);
     } finally { await other.close(); }
   });
@@ -228,9 +236,7 @@ describe('native streaming delivery', () => {
   it.each(['2.7.2', '2.8.0'])('serves %s metrics without the 2.6.3 streaming patch', async (version) => {
     const directory = join(root, `native-streaming-${version}`);
     await mkdir(join(directory, 'assets'), { recursive: true });
-    const streaming = 'const Markdown={__name:"Markdown"};const props={mode:"chat",final:x.value,' +
-      '"show-tooltips":!1,"smooth-streaming":y.streaming,"batch-rendering":z.value};';
-    const original = source + streaming;
+    const original = source + nativeStreaming;
     await writeFile(join(directory, 'index.html'), html);
     await writeFile(join(directory, 'assets/main.js'), original);
     const other = await createLauncher({ publicDir: directory, target: 'http://127.0.0.1:1', host: '127.0.0.1', port: 0,
@@ -239,15 +245,15 @@ describe('native streaming delivery', () => {
       expect(other.requestMetricsState).toBe('active');
       expect(other.streamingState).toBe('disabled');
       const index = await (await fetch(other.url)).text();
-      expect(index).toContain(`src="${prefix}/assets/main.js"`);
-      expect(index).not.toContain(streamingPrefix);
-      const module = await fetch(other.url + prefix + '/assets/main.js');
+      const revision = assetPrefix(index);
+      expect(revision).not.toBe(prefix);
+      const module = await fetch(other.url + revision + '/assets/main.js');
       expect(module.status).toBe(200);
       const patched = await module.text();
       expect(patched).toContain('__okwTimingSlots');
-      expect(patched).toContain(streaming);
+      expect(patched).toContain(nativeStreaming);
       expect(await (await fetch(other.url + '/assets/main.js')).text()).toBe(original);
-      expect((await fetch(other.url + streamingPrefix + '/assets/main.js')).status).toBe(404);
+      expect((await fetch(other.url + oldStreaming)).status).toBe(404);
       expect(await readFile(join(directory, 'assets/main.js'), 'utf8')).toBe(original);
     } finally { await other.close(); }
   });
@@ -261,7 +267,7 @@ describe('version-independent metrics activation', () => {
       try {
         expect(other.requestMetricsState).toBe('active');
         const index = await (await fetch(other.url)).text();
-        expect(index).toContain(`src="${prefix}/assets/main.js"`);
+        expect(assetPrefix(index)).toBe(prefix);
         expect(index).toContain('<meta name="open-kimi-web-request-metrics" content="active">');
         const module = await fetch(other.url + prefix + '/assets/main.js');
         expect(module.headers.get('content-type')).toContain('text/javascript');
@@ -279,9 +285,9 @@ describe('version-independent metrics activation', () => {
       const state = missing ? 'unavailable-bundle' : 'incompatible-bundle';
       expect(other.requestMetricsState).toBe(state);
       const index = await (await fetch(other.url)).text();
-      expect(index).toContain('src="/assets/main.js"'); expect(index).not.toContain(prefix);
+      expect(index).toContain('src="/assets/main.js"'); expect(index).not.toContain('/__open-kimi-assets/');
       expect(index).toContain(`<meta name="open-kimi-web-request-metrics" content="${state}">`);
-      const unavailable = await fetch(other.url + prefix + '/assets/main.js');
+      const unavailable = await fetch(other.url + oldEntry);
       expect(unavailable.status).toBe(404); expect(await unavailable.text()).not.toContain('<html');
     } finally { await other.close(); }
   });
@@ -293,9 +299,10 @@ describe('version-independent metrics activation', () => {
     const other = await createLauncher({ publicDir: directory, target: 'http://127.0.0.1:1', host: '127.0.0.1', port: 0,
       interfaces: {}, officialPresentation: true, officialWebVersion: '2.5.3' });
     try {
+      const revision = await prefixOf(other);
       await rm(join(directory, 'assets'), { recursive: true });
       await symlink(join(directory, 'replacement'), join(directory, 'assets'), process.platform === 'win32' ? 'junction' : 'dir');
-      expect((await fetch(other.url + prefix + '/assets/main.js')).status).toBe(500);
+      expect((await fetch(other.url + revision + '/assets/main.js')).status).toBe(500);
     } finally { await other.close(); }
   });
   it('rejects changed index or entry bytes rather than silently mixing an unverified graph', async () => {
@@ -304,8 +311,9 @@ describe('version-independent metrics activation', () => {
     const other = await createLauncher({ publicDir: directory, target: 'http://127.0.0.1:1', host: '127.0.0.1', port: 0,
       interfaces: {}, officialPresentation: true, officialWebVersion: '3.0.0' });
     try {
+      const revision = await prefixOf(other);
       await writeFile(join(directory, 'assets/main.js'), source + '\nchanged');
-      expect((await fetch(other.url + prefix + '/assets/main.js')).status).toBe(500);
+      expect((await fetch(other.url + revision + '/assets/main.js')).status).toBe(500);
       await writeFile(join(directory, 'index.html'), html + '\nchanged');
       expect((await fetch(other.url)).status).toBe(500);
     } finally { await other.close(); }

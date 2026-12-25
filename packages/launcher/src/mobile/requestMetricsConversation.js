@@ -35,6 +35,10 @@
           ? { ...value, id } : null;
       } catch { return null; }
     };
+    const agentFor = (agent, side) => {
+      if (agent === undefined) return side ? window.__okwSideChatModel?.identity(side)?.agent : 'main';
+      return side && typeof agent === 'string' && /^[\w-]{1,200}$/.test(agent) && agent !== 'main' ? agent : null;
+    };
     const nativeMetrics = (value) => metricsFor({ usage: usageFor(value.usage), llmTiming: {
       llmFirstTokenLatencyMs: value.timing?.first_token_ms, llmStreamDurationMs: value.timing?.stream_ms,
     } });
@@ -76,10 +80,12 @@
           (result?.pending !== true && record.attempts >= 3);
       }
     };
-    const request = (slot, agent) => {
+    const request = (slot, side) => {
       check();
       const value = metadata(slot);
-      if (!value || !agent) return null;
+      if (!value) return null;
+      const agent = agentFor(value.agent, side);
+      if (!agent) return null;
       const key = keyFor(agent, value.id);
       let record = records.get(key);
       if (!record || record.raw !== slot.dataset.okwConversation) {

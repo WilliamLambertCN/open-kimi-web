@@ -4,6 +4,82 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Kimi Code 2.11.0 Web release
+
+Open Kimi Web 2.11.0-r1 bundles the exact official 2.11.0 Web assets and MIT license from the verified npm tarball.
+When metadata identifies a 2.11.0 backend, the launcher serves those assets without using a CDN, mirror or runtime cache.
+Other backend versions use their matching Web assets. Kimi Code 2.11.0 itself requires Node 24.15.0 or later;
+the launcher does not replace an installed CLI or change the existing missing-CLI installation baseline.
+
+## Presentation capabilities (2.11.0-r1)
+
+Mobile session menus copy the exact official row ID in flat and grouped views without opening the session. The launcher
+checks both row shapes within the official switcher, not a release label. If identity cannot be verified, it does not
+show Copy session ID. Existing pinned rows use their confirmed ID and clipboard failure still falls back to manual copy.
+
+Mobile Pin and Unpin use the official row ID and call `pinSession` or `unpinSession` on the matching official
+session store. Both the row ID and store must match uniquely for these actions to appear; there is no version check.
+Neither action switches sessions, writes the old `localStorage` mirror, reloads the page or interrupts attachment
+preparation. The Pinned section, other pins and drafts stay in place. Older official builds store this preference in
+the browser; official 2.9.1 stores it on the server. Copy and Fork are unchanged. Fork still confirms a native row's
+ID from the route after opening the source session. Pinned rows use their confirmed ID.
+
+Against the official 2.9.1 backend, Chrome touch at 320px (flat) and 430px (grouped) saved both actions through
+`PATCH /api/v1/ui-preferences` without navigation or draft loss. A manual reload read back the saved pin. The old
+menu reloaded without sending the pin change. These checks used a desktop Chrome touch viewport, not an Android device.
+
+Conversation paging, built-in archive actions and side-chat scrolling are detected from the bundle. Streaming,
+image/media fixes, composer model selection and side-chat defaults each check their own upstream structure and leave
+unrecognized paths unchanged. The patched entry bytes determine the cache URL. A running launcher must be restarted
+before clients can load this change; it does not hot-replace official assets or change custom web directories.
+
+Subagent controls use the official model catalog and config response, not the server version, to select a normal
+`primary` alias or verify restoring inheritance. Removal still requires an authenticated and locally managed backend.
+The existing scheduled task capability and write boundaries are unchanged.
+
+## Model controls and project sessions on official 2.11 (2.11.0-r1)
+
+The launcher detects the native pool editor, description draft and mobile settings structure before replacing the legacy
+editor. Desktop and mobile share the official candidate picker and save path, with two optional description templates.
+Templates change only the open description draft. Existing descriptions are not migrated or edited automatically.
+
+The split model picker uses an explicit selection, then the global thinking preference if supported, then the target
+model default. The desktop picker applies on outside click and cancels on Escape. Only the independent settings form
+writes the global thinking preference through the native config store. Side-chat selection and the old picker fallback
+are unchanged. The new form appears in Agent & Sessions on desktop and in the phone settings sheet.
+
+Project groups initially show at most three unpinned sessions. The active session is not appended beyond that count.
+The native Show more action, limit increments, pagination, search, pinned sessions and flat view are unchanged.
+All patches use matching bundle structures rather than version allowlists.
+
+Against the isolated official 2.11.0 backend, desktop Chrome and a 390px mobile Chrome viewport saved and read back
+both settings, canceled description edits and expanded project lists with two and eight sessions. Desktop browser
+requests verified explicit effort, the supported global effort and the model fallback, with no global effort change
+on session edits. Bundle matches and syntax were also checked on official 2.10.0 and 2.9.1. No Android device was used.
+
+## Workspace MP4 preview on matching bundles (2.11.0-r1)
+
+The launcher checks the official preview's read, outside-workspace and render branches, not the version string.
+On matching bundles, including official 2.9.1, MP4 files from the session link or file tree use the existing authenticated
+Range player instead of the size-limited ordinary preview. There is no application-level video size limit. Non-MP4 files,
+chat attachments, and custom web directories keep their original behavior. The new bundle uses a separate immutable URL.
+Official 2.11.0 has different file preview and mobile menu structures. The existing MP4, copy-ID and pin patches do not
+recognize those structures and leave the official UI unchanged. No Android playback claim is made for 2.11.0.
+
+## Main and side-chat request metrics (2.11.0-r1)
+
+Official 2.11 changed its conversation projection and the guards around request debug rows. The launcher matches the
+indexed projection and renderer by structure, not version. It adds one metrics row per terminal request after the last
+rendered block, preserving the native debug rows and their visibility setting. No additional conversation fetch is needed.
+
+When the official conversation and side-chat projection structures match, request metrics use the native parent session
+and side agent from the message data. A missing or filtered saved panel tab no longer hides the row. Older projections
+keep the existing identity lookup, and the timing endpoint and its authorization are unchanged. The patched bundle
+uses a new immutable URL; a launcher running the old code cannot pick up the fix on browser refresh alone.
+
+With official 2.11.0 and a local test provider, desktop Chromium showed TTFT, average TPS and distinct main and side-chat
+cache hit rates after sending and reloading. The main row also displayed at mobile viewport size. This was not a phone test.
+
 ## Subagent candidate removal and mobile providers (2.9.1-r4)
 
 The mobile settings link opens the original provider manager and add-provider form when the bundle matches uniquely,
@@ -672,14 +748,12 @@ Both workspace controls use the same existing-directory form and official API wi
 Input is trimmed and one matching pair of outer quotes is removed. Paths name existing absolute directories on the Kimi host,
 not browser-local folders; the launcher neither creates directories nor grants trust.
 
-The version-limited task panel lists original sessions, saved tasks and recorded trigger history. Exact 2.1.1/2.2.0 retains
-native create/remove after explicit restoration and confirmation. It keeps the original home and backend without another engine,
-live-log edits or an AI CRUD proxy. The modified-backend experiment and its dedicated-data chain remain withdrawn.
-Managed `kimi web --scheduled-tasks` explicitly opts in; ordinary startup remains disabled. External `serve --target`
-does not expose this capability. Exact 2.3.1/2.4.1/2.5.2 support read-only tasks/history;
-Version 2.6.1-r1 added exact 2.6.0/2.6.1; 2.7.2-r1 adds exact 2.7.2 read-only support.
-`2.8.0-r1` extends read-only support to exact 2.8.0. WRITE remains exact 2.1.1/2.2.0.
-Unknown versions, including unlisted adjacent versions, reject.
+The task panel lists original sessions, saved tasks and recorded trigger history. Exact 2.1.1/2.2.0 with the legacy protocol
+retains native create/remove after explicit restoration and confirmation. It keeps the original home and backend without
+another engine, live-log edits or an AI CRUD proxy. The modified-backend experiment remains withdrawn.
+Managed `kimi web --scheduled-tasks` explicitly opts in; ordinary startup and external `serve --target` do not expose it.
+Read access requires authenticated metadata declaring either the unified protocol `1.0.0` or the legacy v2 backend with no
+unified protocol claim. Unknown protocol shapes are refused. A recognized read protocol does not authorize writes.
 The inspected 2.4.1 cron/debug core matches 2.3.1;
 this does not authorize writes. Historical 2.3.1 dual-backend QA found that a formal prompt returns HTTP 200/code 40931
 while another process holds the session lock. Direct debug cron add/remove/flush instead returns code 0 with initially
@@ -697,7 +771,8 @@ Canonical and encoded debug paths are blocked before proxy dispatch; opt-in also
 Native RC connects directly to the origin, so it cannot run with this mode. State checks and unsafe shutdown are fail-closed
 protection, not an atomic cross-process lock or a sandbox against authorized host execution. Real relay isolation is untested.
 
-Earlier supported versions use the formal v2 index; exact 2.7.2 and 2.8.0 use paginated v1 listings, including archived sessions.
+The legacy protocol uses the formal v2 index and session profile. The unified protocol uses paginated v1 listings and
+session detail, including archived sessions.
 Inventory combines that index with bounded read-only main wire projection; history uses real origin/turn events
 and separately identified server submissions. Cold browsing does not restore sessions. Missing, damaged, changed or limited
 records remain explicitly incomplete; recent history is limited to 100 entries and has no pagination. Initial cold reads

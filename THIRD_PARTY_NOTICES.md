@@ -6,11 +6,11 @@ longer included.
 
 ## Runtime-served official web bundle
 
-The launcher downloads and caches the prebuilt `dist-web` frontend from
-[@moonshot-ai/kimi-code](https://github.com/MoonshotAI/kimi-code) under
-`~/.open-kimi-web/official-web/<version>/`. The upstream npm package carries
-the MIT License, Copyright (c) Moonshot AI. Its `LICENSE` is retained next to
-the cached bundle, and its `boot.js` is preserved.
+The release ships the prebuilt `web-dist` frontend for Kimi Code 2.11.0
+from [@moonshot-ai/kimi-code](https://github.com/MoonshotAI/kimi-code).
+Other versions use the matching `web-dist` or `dist-web` frontend in the
+runtime cache. The upstream npm package carries the MIT License,
+Copyright (c) Moonshot AI. Its `LICENSE` stays with the bundle.
 
 The launcher applies a title patch and loads this project's separate mobile
 presentation stylesheet and script into HTML responses. The mobile assets

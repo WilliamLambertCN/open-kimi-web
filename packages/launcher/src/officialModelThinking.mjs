@@ -1,5 +1,4 @@
-export const THINKING_ASSET_PREFIX = '/__open-kimi-assets/model-thinking-v1';
-export const THINKING_PREVIEW_ASSET_PREFIX = '/__open-kimi-assets/model-thinking-v2';
+import { componentRegion } from './officialWebCapabilities.mjs';
 
 const id = '[\\w$]+';
 const local = (name) => `(?<${name}>${id})`;
@@ -43,18 +42,19 @@ function retainedEffort({ supports, defaults }, model, current, changed) {
 }
 
 function patchPreview(text, functions) {
+  const composer = componentRegion(text, 'Composer');
+  if (!composer && text.includes('__name:"Composer"')) return null;
   const previews = [...text.matchAll(previewContract(functions.pick))];
-  if (previews.length !== 1) return null;
+  if (previews.length === 0) return composer.includes(`${functions.pick}(`) ? null : text;
+  if (previews.length !== 1 || !composer.includes(previews[0][0])) return null;
   const [preview] = previews;
-  if (!text.startsWith('__name:"Composer",props:', text.lastIndexOf('__name:', preview.index))) return null;
   const { model, current, changed, choice } = preview.groups;
   const replace = retainedEffort(functions, `${model}.value`, `${current}.value`, `(${changed})`);
   return text.replace(preview[0], () => preview[0].replace(choice, () => replace));
 }
 
-export function patchOfficialModelThinking(source, version) {
+export function patchOfficialModelThinking(source) {
   const unchanged = { text: source, patched: false };
-  if (!['2.7.2', '2.8.0'].includes(version)) return unchanged;
   const matches = [...source.matchAll(resolver)];
   if (matches.length !== 1) return unchanged;
   const functions = matches[0].groups;
@@ -68,7 +68,6 @@ export function patchOfficialModelThinking(source, version) {
       () => `${save}(${session},${alias},${selected}?${next}:void 0)`)
     .replace(`${state}.draftThinkingExplicit=!1`, () => `${state}.draftThinkingExplicit=${selected}&&${next}!==void 0`);
   const text = source.replace(pickers[0][0], () => picker);
-  if (version === '2.7.2') return { text, patched: true };
   const combined = patchPreview(text, functions);
   return combined === null ? unchanged : { text: combined, patched: true };
 }
