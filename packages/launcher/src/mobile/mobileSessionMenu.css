@@ -63,7 +63,6 @@
   }
 
   .sheet-root .okw-mobile-session-pins-heading {
-    order: -1;
     margin: 0;
     padding: var(--space-2, 8px) var(--m-pad, 16px);
     color: var(--color-text-muted);

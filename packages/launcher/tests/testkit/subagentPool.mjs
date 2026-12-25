@@ -7,7 +7,8 @@ export { markup, response, tick };
 
 const read = (name) => readFileSync(resolve(`packages/launcher/src/mobile/${name}`), 'utf8');
 export const sources = ['effortOrder.js', 'mobileSubagentModelApi.js', 'mobileSubagentModelView.js',
-  'mobileSubagentModel.js', 'subagentPoolApi.js', 'subagentPoolView.js', 'subagentPool.js'].map(read);
+  'mobileSubagentModel.js', 'subagentPoolApi.js', 'subagentDescriptionPresets.js', 'subagentPoolView.js', 'subagentPool.js',
+].map(read);
 const localeSource = read('locale.js');
 
 const dialogShell = '<div class="ui-dialog" role="dialog"><div class="sd">';

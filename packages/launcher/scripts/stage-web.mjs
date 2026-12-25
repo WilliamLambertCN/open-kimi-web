@@ -7,7 +7,7 @@ import { curlDownload, isBundleComplete, patchBundleDir } from '../src/officialB
 import { PACKAGED_WEB_VERSION } from '../src/packagedWebVersion.mjs';
 
 const registry = 'https://registry.npmjs.org/@moonshot-ai/kimi-code';
-const integrity = 'sha512-v+bUdMBkeXyeLoG+19OVmtT8d2RsfJq7FH+giPi/YbjV/YzAfwtME4LddtCpldOL9JC6BTlFdqIvboenNWmflw==';
+const integrity = 'sha512-iN2AVIKnSGhXGNMXM4KxAK65THA7dOoYxeX6lzoXOGdZlNLqXztQkEI+fys54z/PMjS2RDEq2YOv3jlHBi2Nqg==';
 const pkg = fileURLToPath(new URL('../', import.meta.url));
 const root = join(pkg, 'official-web');
 

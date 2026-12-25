@@ -15,8 +15,8 @@ function setup(writeText) {
   doc.body.innerHTML = '<div class="sheet-root"><div class="sheet-body"><div class="actions"><button class="newrow"></button>' +
     `</div><div class="mlist">${row('session_fixture-A')}${row(target)}${row('bad/id')}</div></div></div>`;
   w.matchMedia = () => ({ matches: true, addEventListener() {} });
-  w.__okwSessionActions = { validId: (id) => typeof id === 'string' && /^[\w-]+$/.test(id), pins: () => [], observe() {},
-    failure: (e) => e.code };
+  w.__okwSessionActions = { validId: (id) => typeof id === 'string' && /^[\w-]+$/.test(id),
+    pins: () => [], canPin: () => false, observe() {}, failure: (e) => e.code };
   w.__okwLocale = { text: (zh) => zh, observe() {} }; w.prompt = vi.fn(); w.alert = vi.fn();
   if (writeText) Object.defineProperty(w.navigator, 'clipboard', { value: { writeText } });
   const open = vi.fn(); const rows = [...doc.querySelectorAll('.srow')];

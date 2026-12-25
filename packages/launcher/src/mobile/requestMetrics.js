@@ -13,9 +13,10 @@
       title: 'Model request metrics', average: 'Avg TPS', cache: 'Cache hit',
       failed: 'Failed', interrupted: 'Interrupted', missing: 'Unavailable',
     };
-    const agentFor = (chat) => {
-      if (chat.closest('.sc')) return window.__okwSideChatModel?.identity(chat.closest('.sc'))?.agent ?? null;
-      return chat.closest('.panes.chat-scroll') && !chat.closest('.pt-body') ? 'main' : null;
+    const isMainChat = (chat) => chat.closest('.panes.chat-scroll') && !chat.closest('.pt-body');
+    const legacyRequests = (side) => {
+      const agent = side ? window.__okwSideChatModel?.identity(side)?.agent : 'main';
+      return new Map(agent ? api.items(agent).flatMap((group) => group.requests.map((request) => [request.id, request])) : []);
     };
     const labelFor = (request, copy) => {
       const ttft = request.ttft === null ? '—' : `${(request.ttft / 1000).toFixed(2)} s`;
@@ -39,18 +40,19 @@
       if (node.parentElement !== slot) slot.append(node);
       if (!slot.hasAttribute('data-okw-metrics-ready')) slot.setAttribute('data-okw-metrics-ready', '');
     };
-    const targetsFor = (chat, agent) => {
-      const requests = new Map(api.items(agent).flatMap((group) => group.requests.map((request) => [request.id, request])));
+    const targetsFor = (chat, side) => {
       const slots = new Map();
       for (const slot of chat.querySelectorAll('.step-timing[data-okw-step-id]')) {
         const id = slot.dataset.okwStepId;
         slots.set(id, slots.has(id) ? null : slot);
       }
       const targets = new Map();
+      let requests;
       for (const [id, slot] of slots) {
-        const request = slot?.hasAttribute('data-okw-conversation')
-          ? window.__okwConversationMetrics?.request(slot, agent) : requests.get(id);
-        if (slot && request && slot.dataset.okwStepState === request.state) targets.set(slot, request);
+        if (!slot) continue;
+        const request = slot.hasAttribute('data-okw-conversation')
+          ? window.__okwConversationMetrics?.request(slot, side) : (requests ??= legacyRequests(side)).get(id);
+        if (request && slot.dataset.okwStepState === request.state) targets.set(slot, request);
       }
       return targets;
     };
@@ -59,8 +61,8 @@
       const targets = new Map();
       for (const chat of chats) {
         if (!chat.isConnected) { chats.delete(chat); continue; }
-        const agent = agentFor(chat);
-        if (agent) for (const [slot, request] of targetsFor(chat, agent)) targets.set(slot, request);
+        const side = chat.closest('.sc');
+        if (side || isMainChat(chat)) for (const [slot, request] of targetsFor(chat, side)) targets.set(slot, request);
       }
       for (const [slot, node] of enhanced) if (!slot.isConnected || !targets.has(slot)) {
         node.remove(); slot.removeAttribute('data-okw-metrics-ready'); enhanced.delete(slot);

@@ -20,9 +20,9 @@ const ownerLookup = new RegExp(
   `if\\(await this\\.whenReady\\(\\),this\\.hosts\\.size!==0\\)return this\\.lookUp\\(${use('session')}\\)` +
   `\\.then\\(${local('result')}=>${use('result')}\\.hostId\\)\\}`, 'g');
 
-export function patchOfficialSessionMedia(source, version) {
+export function patchOfficialSessionMedia(source) {
   const unchanged = { text: source, patched: false };
-  if (version !== '2.7.2' || source.includes('sessionSync')) return unchanged;
+  if (source.includes('sessionSync')) return unchanged;
   const fileRoutes = [...source.matchAll(/\bgetFileDownloadUrl:"session"/g)];
   const mediaRoutes = [...source.matchAll(/\bgetSessionMediaUrl:"session"/g)];
   const dispatches = [...source.matchAll(dispatch)];

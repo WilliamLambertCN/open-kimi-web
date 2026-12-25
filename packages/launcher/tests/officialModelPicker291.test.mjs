@@ -72,9 +72,9 @@ describe('official 2.9.1 model picker', () => {
     expect(ui.closeOther).toHaveBeenCalledOnce();
   });
 
-  it('leaves other versions and unrecognized structures untouched', () => {
-    for (const [text, version] of [[source, '2.9.0'], [source.replace('modelDropdownRef', 'changed'), '2.9.1']]) {
-      expect(patchOfficialModelPicker291(text, version)).toEqual({ text, patched: false });
+  it('does not change a picker with a missing or ambiguous structural match', () => {
+    for (const text of [source.replace('modelDropdownRef', 'changed'), source + source]) {
+      expect(patchOfficialModelPicker291(text)).toEqual({ text, patched: false });
     }
   });
 });

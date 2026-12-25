@@ -1,20 +1,25 @@
+import { createHash } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, relative, sep } from 'node:path';
-import { METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX, metricsAssetPaths,
-  patchOfficialRequestMetrics } from './officialRequestMetrics.mjs';
-import { patchOfficialModelThinking, THINKING_ASSET_PREFIX, THINKING_PREVIEW_ASSET_PREFIX }
-  from './officialModelThinking.mjs';
-import { MODEL_PICKER_291_PREFIX, patchOfficialModelPicker291 } from './officialModelPicker291.mjs';
-import { IMAGE_PREVIEW_ASSET_PREFIX, patchOfficialImagePreview } from './officialImagePreview.mjs';
-import { SESSION_MEDIA_ASSET_PREFIX, patchOfficialSessionMedia } from './officialSessionMedia.mjs';
+import { metricsAssetPaths, patchOfficialRequestMetrics } from './officialRequestMetrics.mjs';
+import { patchOfficialModelThinking } from './officialModelThinking.mjs';
+import { patchOfficialModelPicker291 } from './officialModelPicker291.mjs';
+import { patchOfficialGlobalThinking, patchOfficialNativePool } from './officialNativeModelSettings.mjs';
+import { configuredThinkingStore, patchOfficialSplitModelPicker } from './officialSplitModelPicker.mjs';
+import { patchOfficialProjectSessionLimit } from './officialProjectSessionLimit.mjs';
+import { patchOfficialImagePreview } from './officialImagePreview.mjs';
+import { patchOfficialSessionMedia } from './officialSessionMedia.mjs';
 import { patchOfficialStreaming } from './officialStreaming.mjs';
-import { VIDEO_ASSET_PREFIX, patchOfficialWorkspaceVideo } from './officialWorkspaceVideo.mjs';
-import { MOBILE_SESSION_IDS_PREFIX, patchMobileSessionIds } from './officialMobileSessionIds.mjs';
-import { MOBILE_PROVIDERS_ASSET_PREFIX, patchOfficialMobileProviders } from './officialMobileProviders.mjs';
-import { patchSideChatDefault, SIDE_CHAT_DEFAULT_PREFIX } from './officialSideChatDefault.mjs';
+import { patchOfficialWorkspaceVideo } from './officialWorkspaceVideo.mjs';
+import { patchMobileSessionIds, patchOfficialSessionPins } from './officialMobileSessionIds.mjs';
+import { patchOfficialMobileProviders } from './officialMobileProviders.mjs';
+import { patchSideChatDefault } from './officialSideChatDefault.mjs';
+import { officialWebCapabilities } from './officialWebCapabilities.mjs';
 import { resolveStaticPath, serveStatic } from './staticFiles.mjs';
 
 const SOURCE_LIMIT = 16 * 1024 * 1024;
+const ASSET_ROOT = '/__open-kimi-assets';
+const state = (result) => result.patched ? 'active' : 'disabled';
 
 async function readBundleFile(root, urlPath) {
   const requested = resolveStaticPath(root, urlPath);
@@ -36,57 +41,53 @@ function moduleEntry(html) {
   return /^\/?assets\/[^?#]+\.js$/.test(src ?? '') ? '/' + src.replace(/^\//, '') : null;
 }
 
-function bundlePrefix(version, { media, image, thinking, streaming, metrics }) {
-  if (version === '2.8.0' && thinking.patched) return THINKING_PREVIEW_ASSET_PREFIX;
-  return [
-    [media, SESSION_MEDIA_ASSET_PREFIX], [image, IMAGE_PREVIEW_ASSET_PREFIX],
-    [thinking, THINKING_ASSET_PREFIX], [streaming, STREAMING_ASSET_PREFIX], [metrics, METRICS_ASSET_PREFIX],
-  ].find(([result]) => result.patched)?.[1];
+function prepareModelControls(source) {
+  const store = configuredThinkingStore(source);
+  const pool = patchOfficialNativePool(source, store);
+  const split = patchOfficialSplitModelPicker(pool.text);
+  const picker = split.patched ? split : patchOfficialModelPicker291(pool.text);
+  const global = patchOfficialGlobalThinking(picker.text, split.patched ? store : undefined);
+  return { text: global.text, patched: picker.patched, capabilities: {
+    nativeSecondaryPool: pool.patched, globalModelThinking: global.patched,
+  } };
 }
 
-function patchBundle(text, version) {
-  const picker = patchOfficialModelPicker291(text, version);
+function patchBundle(text) {
+  const picker = prepareModelControls(text);
   const metrics = patchOfficialRequestMetrics(picker.text);
-  const streaming = patchOfficialStreaming(metrics.text, version);
-  const thinking = patchOfficialModelThinking(streaming.text, version);
-  const image = patchOfficialImagePreview(thinking.text, version);
-  const media = patchOfficialSessionMedia(image.text, version);
-  const state = (result) => result.patched ? 'active' : 'incompatible-bundle';
-  const video = patchOfficialWorkspaceVideo(media.text, version);
-  const prefix = video.patched ? VIDEO_ASSET_PREFIX : bundlePrefix(version, { media, image, thinking, streaming, metrics });
-  const withIds = patchMobileSessionIds(video.text, version);
-  const mobile = patchOfficialMobileProviders(withIds);
-  const mobilePrefix = withIds === video.text ? prefix : MOBILE_SESSION_IDS_PREFIX;
-  const patched = patchSideChatDefault(mobile.text, version);
-  const hasSubagentDefault = patched !== mobile.text;
-  const previousPrefix = mobile.patched ? MOBILE_PROVIDERS_ASSET_PREFIX : mobilePrefix;
-  const prefixWithSideChat = hasSubagentDefault ? SIDE_CHAT_DEFAULT_PREFIX : previousPrefix;
-  return { state: state(metrics), patched, prefix: picker.patched ? MODEL_PICKER_291_PREFIX : prefixWithSideChat,
-    hasSubagentDefault,
-    streamingState: version === '2.6.3' ? state(streaming) : 'disabled',
-    modelThinkingState: ['2.7.2', '2.8.0'].includes(version) ? state(thinking) : 'disabled',
-    imagePreviewState: ['2.7.2', '2.8.0'].includes(version) ? state(image) : 'disabled',
-    sessionMediaState: version === '2.7.2' ? state(media) : 'disabled' };
+  const streaming = patchOfficialStreaming(metrics.text);
+  const thinking = picker.patched ? { text: streaming.text, patched: false } : patchOfficialModelThinking(streaming.text);
+  const projects = patchOfficialProjectSessionLimit(thinking.text);
+  const image = patchOfficialImagePreview(projects.text);
+  const media = patchOfficialSessionMedia(image.text);
+  const video = patchOfficialWorkspaceVideo(media.text);
+  const sessionMenu = patchOfficialSessionPins(patchMobileSessionIds(video.text));
+  const mobile = patchOfficialMobileProviders(sessionMenu);
+  const patched = patchSideChatDefault(mobile.text);
+  return { patched, state: metrics.patched ? 'active' : 'incompatible-bundle', hasSubagentDefault: patched !== mobile.text,
+    streamingState: state(streaming), modelThinkingState: state(picker.patched ? picker : thinking),
+    imagePreviewState: state(image), sessionMediaState: state(media), capabilities: picker.capabilities };
 }
 
-export async function prepareMetricsAssets(publicDir, enabled, version) {
+function prepareBundle(index, entry, { file, text }) {
+  const patches = patchBundle(text);
+  const capabilities = { ...officialWebCapabilities(text), ...patches.capabilities };
+  if (patches.patched === text) return { state: patches.state, capabilities };
+  const hash = createHash('sha256').update(patches.patched).digest('hex').slice(0, 24);
+  const prefix = `${ASSET_ROOT}/bundle-v1-${hash}`;
+  return { ...patches, capabilities, prefix, index, entry, file, original: text };
+}
+
+export async function prepareMetricsAssets(publicDir, enabled) {
   if (!enabled) return { state: 'disabled' };
-  const failure = (state) => ({ state,
-    ...(version === '2.6.3' ? { streamingState: state } : {}),
-    ...(['2.7.2', '2.8.0'].includes(version) ? { modelThinkingState: state, imagePreviewState: state } : {}),
-    ...(version === '2.7.2' ? { sessionMediaState: state } : {}),
-  });
   try {
     const root = await realpath(publicDir);
     const index = await readBundleFile(root, '/index.html');
     const entry = moduleEntry(index.text);
-    if (!entry) return failure('incompatible-bundle');
-    const source = await readBundleFile(root, entry);
-    const patches = patchBundle(source.text, version);
-    return patches.prefix ? { ...patches, index: index.text, entry, file: source.file, original: source.text } :
-      failure('incompatible-bundle');
+    if (!entry) return { state: 'incompatible-bundle' };
+    return prepareBundle(index.text, entry, await readBundleFile(root, entry));
   } catch {
-    return failure('unavailable-bundle');
+    return { state: 'unavailable-bundle' };
   }
 }
 
@@ -109,11 +110,8 @@ export function metricsHtml(html, metrics) {
 
 export async function serveMetricsAssets(req, res, { publicDir, metrics }) {
   const path = (req.url ?? '').split('?')[0];
-  const prefixes = [MODEL_PICKER_291_PREFIX, SIDE_CHAT_DEFAULT_PREFIX, MOBILE_PROVIDERS_ASSET_PREFIX,
-    MOBILE_SESSION_IDS_PREFIX, VIDEO_ASSET_PREFIX, METRICS_ASSET_PREFIX, STREAMING_ASSET_PREFIX,
-    THINKING_ASSET_PREFIX, THINKING_PREVIEW_ASSET_PREFIX, IMAGE_PREVIEW_ASSET_PREFIX, SESSION_MEDIA_ASSET_PREFIX];
-  const prefix = prefixes.find((value) => path === value || path.startsWith(`${value}/`));
-  if (!prefix) return false;
+  if (path !== ASSET_ROOT && !path.startsWith(`${ASSET_ROOT}/`)) return false;
+  const { prefix } = metrics;
   const transformAsset = (source, file) => {
     if (path.slice(prefix.length) === metrics.entry || file === metrics.file) {
       if (file !== metrics.file || source !== metrics.original) throw new Error('official bundle changed; restart the launcher');
@@ -121,7 +119,7 @@ export async function serveMetricsAssets(req, res, { publicDir, metrics }) {
     }
     return metricsAssetPaths(source, prefix);
   };
-  if (metrics.prefix === prefix && path.startsWith(`${prefix}/assets/`) && await serveStatic(publicDir, req, res, undefined, {
+  if (prefix && path.startsWith(`${prefix}/assets/`) && await serveStatic(publicDir, req, res, undefined, {
     urlPath: path.slice(prefix.length),
     transformAsset: (source, file) => ['.js', '.css'].includes(extname(file)) ? transformAsset(source, file) : source,
   })) return true;

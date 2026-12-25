@@ -61,9 +61,8 @@ function patchComposer(source, pick) {
   return source.slice(0, start) + patched + source.slice(end);
 }
 
-export function patchOfficialModelPicker291(source, version) {
+export function patchOfficialModelPicker291(source) {
   const unchanged = { text: source, patched: false };
-  if (version !== '2.9.1') return unchanged;
   const helpers = unique(source, resolver);
   const store = unique(source, storePick);
   if (!helpers || !store || store.groups.pick !== helpers.groups.pick) return unchanged;

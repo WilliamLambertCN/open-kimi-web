@@ -4,11 +4,11 @@ import { transcriptProxyPath } from '../src/transcriptPaging.mjs';
 
 const path = '/api/v1/sessions/qa-session_1/transcript';
 const query = '?agent_id=main&page_size=10';
-const context = { officialPresentation: true, officialWebVersion: '2.4.1' };
+const context = { officialPresentation: true, metrics: { capabilities: { transcriptPaging: true } } };
 const request = (url = path + query, extra = {}) => ({ method: 'GET', headers: {}, url, ...extra });
 
 describe('initial main transcript page budget', () => {
-  it.each(['2.3.1', '2.4.1', '2.5.2'])('uses one complete turn for enhanced exact %s', (officialWebVersion) => {
+  it.each(['2.4.1', '9.9.9', undefined])('uses one complete turn with the paging capability (label=%s)', (officialWebVersion) => {
     const req = request();
     expect(transcriptProxyPath(req, { ...context, officialWebVersion })).toBe(path + '?agent_id=main&page_size=1');
     expect(req.url).toBe(path + query);
@@ -19,13 +19,11 @@ describe('initial main transcript page budget', () => {
     expect(transcriptProxyPath(req, context)).toBe(path + '?page_size=1&agent_id=main');
   });
 
-  it.each(['2.1.1', '2.3.0', '2.3.2', '2.4.0', '2.4.2', '2.4.1-r1',
-    '2.5.0', '2.5.1', '2.5.3', '2.5.2-modified', '', undefined])(
-    'leaves unverified version %s transparent', (officialWebVersion) => {
+  it.each([undefined, {}, { transcriptPaging: false }, { transcriptPaging: 'true' }])(
+    'does not rewrite when the exact paging capability is unverified (%j)', (capabilities) => {
       const req = request();
-      expect(transcriptProxyPath(req, { ...context, officialWebVersion })).toBe(req.url);
-    },
-  );
+      expect(transcriptProxyPath(req, { ...context, metrics: { capabilities }, officialWebVersion: '2.4.1' })).toBe(req.url);
+    });
 
   it.each([false, undefined, 'true'])('requires an explicitly enhanced official UI (%s)', (officialPresentation) => {
     const req = request();

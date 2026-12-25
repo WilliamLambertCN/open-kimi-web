@@ -1,0 +1,92 @@
+.okw-thinking-setting {
+  box-sizing: border-box;
+  min-width: 0;
+  margin-block: 0.5rem 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--color-line, #7775);
+  border-radius: var(--radius-md, 8px);
+}
+
+.okw-thinking-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  column-gap: 0.55rem;
+  row-gap: 0.35rem;
+}
+
+.okw-thinking-form label {
+  display: grid;
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  gap: 0.3rem;
+}
+
+.okw-thinking-label {
+  font-weight: 600;
+}
+
+.okw-thinking-hint,
+.okw-thinking-status {
+  font-size: 0.82em;
+  color: var(--color-text-muted, inherit);
+}
+
+.okw-thinking-status {
+  flex-basis: 100%;
+}
+
+.okw-thinking-status:empty {
+  display: none;
+}
+
+.okw-thinking-select {
+  max-inline-size: 15rem;
+  min-block-size: 2rem;
+  padding-inline: 0.4rem;
+  font: inherit;
+  color: var(--color-text, inherit);
+  background-color: var(--color-bg, Canvas);
+  border: 1px solid var(--color-line, #7775);
+  border-radius: var(--radius-sm, 5px);
+}
+
+.okw-thinking-form button,
+.okw-description-presets button {
+  min-block-size: 1.8rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--color-line, #7775);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-fill-1, #7772);
+  color: var(--color-text, inherit);
+  font: inherit;
+  font-size: var(--text-sm, 0.85em);
+  cursor: pointer;
+}
+
+.okw-thinking-form button:not(:disabled):hover,
+.okw-description-presets button:hover {
+  background: var(--color-fill-2, #7774);
+}
+
+.okw-thinking-form button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.okw-description-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block: 0.35rem;
+}
+
+.okw-mobile-native-pool {
+  min-inline-size: 0;
+  padding-inline: 0.75rem;
+}
+
+.m-pref-sheet .okw-thinking-form :is(.okw-thinking-select, button),
+.m-pref-sheet .okw-description-presets button {
+  min-block-size: 2.75rem;
+}

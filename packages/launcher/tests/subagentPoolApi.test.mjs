@@ -400,17 +400,17 @@ describe('subagent pool cancellation and metadata gate', () => {
     await expect(late.api.save(draft, controller.signal)).rejects.toThrow('requestFailed');
     expect(postBodies(late.nativeFetch)).toHaveLength(1);
   });
-  it.each(['2.6.1', '2.7.2', '2.8.0'])('allows ordinary primary candidates on verified %s', async (version) => {
+  it('uses a primary candidate confirmed by both official config and the catalog, without a version gate', async () => {
     const ui = install();
-    ui.queue.push(envelope({ server_version: version }));
     await ui.authorize();
     const draft = ui.api.draftFor(undefined);
     draft.entries.set('primary', '');
     draft.defaultModel = 'primary';
-    ui.serve(undefined, 'primary');
-    ui.queue.push(envelope(wireConfig({ defaultModel: 'primary' })));
+    const models = { primary: { provider: 'fixture', model: 'actual-primary' } };
+    const catalog = { items: [catalogItem('primary', { provider: 'fixture' })] };
     const readBack = { defaultModel: 'primary', models: { primary: '' } };
-    ui.serve(readBack, 'primary');
+    ui.queue.push(envelope({ ...wireConfig(undefined), models }), envelope(catalog), envelope(wireConfig(readBack)),
+      envelope({ ...wireConfig(readBack), models }), envelope(catalog));
     await expect(ui.api.save(draft)).resolves.toMatchObject({ section: readBack });
     expect(postBodies(ui.nativeFetch)).toEqual([{ secondary_model: { defaultModel: 'primary', models: { primary: '' } } }]);
     const locked = install();

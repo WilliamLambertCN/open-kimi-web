@@ -2,10 +2,8 @@
   const installed = Symbol.for('open-kimi-web.mobile-subagent-api');
   if (!window[installed]) {
     window[installed] = true;
-    const state = { authorization: '', version: undefined };
-    const canClear = () => ['2.5.2', '2.6.0', '2.6.1', '2.7.2', '2.8.0', '2.8.1', '2.9.1'].includes(state.version);
-    const canRemove = () => typeof state.version === 'string' && state.version.length > 0 &&
-      !!window.document?.head.querySelector('meta[name="okw-pool-file-edit"][content="1"]');
+    const state = { authorization: '' };
+    const canRemove = () => !!window.document?.head.querySelector('meta[name="okw-pool-file-edit"][content="1"]');
     const removePath = 'okw/subagent-pool/remove';
     const removalErrors = ['configChanged', 'configLayout', 'saveMismatch'];
     const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -20,20 +18,8 @@
       } catch { return false; }
     };
     const validResponse = (response) => !response.redirected && (!response.url || apiUrl(response.url));
-    const observeMeta = async (resource, response) => {
-      if (!apiUrl(resource)) return response;
-      const url = new URL(resource instanceof Request ? resource.url : String(resource), location.href);
-      if (url.pathname !== '/api/v1/meta') return response;
-      state.version = undefined;
-      if (!response.ok || !validResponse(response)) return response;
-      try {
-        const envelope = await response.clone().json();
-        if (envelope?.code === 0) state.version = envelope.data?.server_version;
-      } catch {}
-      return response;
-    };
     const nativeFetch = window.fetch;
-    window.fetch = async function subagentAuthFetch(resource, options) {
+    window.fetch = function subagentAuthFetch(resource, options) {
       try {
         if (apiUrl(resource)) {
           const headers = new Headers(resource instanceof Request ? resource.headers : undefined);
@@ -41,8 +27,7 @@
           remember(headers.get('authorization'));
         }
       } catch {}
-      const response = await nativeFetch.apply(this, arguments);
-      return observeMeta(resource, response);
+      return nativeFetch.apply(this, arguments);
     };
     const xhr = window.XMLHttpRequest?.prototype;
     if (xhr) {
@@ -103,15 +88,22 @@
         supportEfforts: raw.support_efforts ?? model.supportEfforts,
       };
     };
-    const primaryAlias = () => ['2.6.0', '2.6.1', '2.7.2', '2.8.0'].includes(state.version);
-    const allowedModel = (id, raw) => object(raw) && typeof id === 'string' && (id !== 'primary' || primaryAlias());
-    const modelsFor = (config, catalog) => {
+    const listedPrimary = (configured, items) => object(configured) && typeof configured.model === 'string' &&
+      typeof configured.provider === 'string' && items.some((item) =>
+        item?.model === 'primary' && item.provider === configured.provider);
+    const configuredModels = (configured, catalog) => {
       const models = new Map();
-      for (const [id, raw] of Object.entries(config.models ?? {})) {
-        if (allowedModel(id, raw)) models.set(id, modelInfo(id, raw));
+      for (const [id, raw] of Object.entries(configured)) {
+        if (object(raw) && (id !== 'primary' || listedPrimary(raw, catalog))) models.set(id, modelInfo(id, raw));
       }
-      for (const raw of catalog.items ?? []) {
-        if (!allowedModel(raw?.model, raw)) continue;
+      return models;
+    };
+    const modelsFor = (config, catalog) => {
+      const items = catalog.items ?? [];
+      const models = configuredModels(config.models ?? {}, items);
+      for (const raw of items) {
+        if (!object(raw) || typeof raw.model !== 'string') continue;
+        if (raw.model === 'primary' && !models.has(raw.model)) continue;
         models.set(raw.model, catalogModel(raw, models.get(raw.model)));
       }
       return [...models.values()].sort((a, b) => a.label.localeCompare(b.label));
@@ -146,11 +138,7 @@
       }
     };
     const patchFor = (section, choice, models) => {
-      if (!choice.model) {
-        if (inherited(section)) return null;
-        if (!canClear()) throw new Error('cannotFollow');
-        return { secondary_model: null };
-      }
+      if (!choice.model) return inherited(section) ? null : { secondary_model: null };
       validateChoice(section, choice, models);
       const current = choiceFor(section);
       if (current.model === choice.model && current.effort === choice.effort) return null;

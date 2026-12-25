@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,8 +15,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PACKAGED_WEB_VERSION } from '../packages/launcher/src/packagedWebVersion.mjs';
+import { availableHttpPort, listenHttp } from '../tests/testkit/httpPort.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -27,16 +30,13 @@ function run(command, opts = {}) {
   return res.stdout.trim();
 }
 
-function startFakeTarget() {
-  return new Promise((resolveListen) => {
-    const server = createServer((req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ from: 'fake-target', path: req.url, data: { server_version: '2.9.1' } }));
-    });
-    server.listen(0, '127.0.0.1', () =>
-      resolveListen({ server, url: `http://127.0.0.1:${server.address().port}` }),
-    );
+async function startFakeTarget() {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ from: 'fake-target', path: req.url, data: { server_version: PACKAGED_WEB_VERSION } }));
   });
+  const port = await listenHttp(server);
+  return { server, url: `http://127.0.0.1:${port}` };
 }
 
 async function waitFor(url, timeoutMs = 15_000) {
@@ -272,6 +272,7 @@ const required = [
   'src/workspaceVideo.mjs',
   'src/officialWorkspaceVideo.mjs',
   'src/officialMobileSessionIds.mjs',
+  'src/officialWebCapabilities.mjs',
   'src/officialMobileProviders.mjs',
   'src/poolFile.mjs',
   'src/poolFileWindows.mjs',
@@ -319,22 +320,6 @@ async function assertConversationAssets(pkgDir, launcher, html) {
   console.log('conversation assets ok: branding, mobile outline, per-request speeds and side chat model picker');
 }
 
-async function assertCurrentConversationAsset(pkgDir, launcher) {
-  const prefix = '/__open-kimi-mobile/';
-  const { addMobilePresentation } = await import(pathToFileURL(join(pkgDir, 'src/officialPresentation.mjs')).href);
-  for (const version of ['2.6.0', '2.6.1']) {
-    const current = addMobilePresentation('<html><head></head></html>', { officialWebVersion: version });
-    if (!current.includes(prefix + 'conversationMetadata.js') || current.includes(prefix + 'foldingDefaults.js') ||
-        current.includes(prefix + 'mobileConversationTocMetadata.js')) {
-      throw new Error(`installed ${version} presentation must use conversation metadata and native folding defaults`);
-    }
-  }
-  const metadata = await fetch(launcher.url + prefix + 'conversationMetadata.js');
-  if (!metadata.ok || !(await metadata.text()).includes('__okwMobileTocMetadata')) {
-    throw new Error('installed 2.6 conversation metadata asset is unavailable');
-  }
-}
-
 async function assertPwaAssets(pkgDir, publicDir, target) {
   const { createLauncher } = await import(pathToFileURL(join(pkgDir, 'src/serve.mjs')).href);
   const launcher = await createLauncher({ target, publicDir, host: '127.0.0.1', port: 0, interfaces: [],
@@ -346,7 +331,6 @@ async function assertPwaAssets(pkgDir, publicDir, target) {
       throw new Error('installed enhanced launcher did not inject its manifest');
     }
     await assertConversationAssets(pkgDir, launcher, html);
-    await assertCurrentConversationAsset(pkgDir, launcher);
     const response = await fetch(launcher.url + prefix + 'manifest.webmanifest');
     const manifest = await response.json();
     if (!response.headers.get('content-type')?.startsWith('application/manifest+json') ||
@@ -363,12 +347,33 @@ async function assertPwaAssets(pkgDir, publicDir, target) {
   } finally { await launcher.close(); }
 }
 
+async function assertNativePaging(base, html) {
+  const prefix = '/__open-kimi-mobile/';
+  if (!html.includes(prefix + 'conversationMetadata.js') || html.includes(prefix + 'foldingDefaults.js') ||
+      html.includes(prefix + 'mobileConversationTocMetadata.js')) {
+    throw new Error('packaged Web did not use its native conversation paging and folding');
+  }
+  const metadata = await waitFor(new URL(prefix + 'conversationMetadata.js', base));
+  if (!(await metadata.text()).includes('__okwMobileTocMetadata')) throw new Error('packaged conversation metadata missing');
+}
+
 async function assertPackagedWeb(base, html, log) {
-  if (!log.includes('web UI: official 2.9.1 (packaged)') || !html.includes('<title>open Kimi-Code web</title>')) {
+  if (!log.includes(`web UI: official ${PACKAGED_WEB_VERSION} (packaged)`) ||
+      !html.includes('<title>open Kimi-Code web</title>')) {
     throw new Error('installed launcher did not serve its packaged official Web from an empty cache');
   }
+  await assertNativePaging(base, html);
   const entry = html.match(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/)?.[1];
-  if (!entry || !(await (await waitFor(new URL(entry, base))).text()).length) throw new Error('packaged entry missing');
+  if (!entry?.startsWith('/__open-kimi-assets/bundle-v1-')) throw new Error('packaged enhanced entry missing');
+  const module = await waitFor(new URL(entry, base));
+  if (!html.includes('name="open-kimi-web-request-metrics" content="active"') ||
+      !(await module.text()).includes('function __okwAttachConversationMetrics(')) {
+    throw new Error('packaged Web did not activate request metrics in the versioned entry');
+  }
+  if (!html.includes('/__open-kimi-mobile/modelControls.js')) throw new Error('packaged model controls missing');
+  const controls = await waitFor(new URL('/__open-kimi-mobile/modelControls.js', base));
+  if (!(await controls.text()).includes('window.__okwModelControls')) throw new Error('model controls asset invalid');
+  console.log('packaged Web ok: native paging, request metrics and model controls');
 }
 
 async function main() {
@@ -376,8 +381,9 @@ async function main() {
   const target = await startFakeTarget();
   let child;
   try {
-    // 1. Pack the launcher and its pinned official frontend.
-    run(`corepack pnpm --filter open-kimi-web pack --pack-destination "${scratch}"`);
+    const archive = process.argv[2];
+    if (archive) copyFileSync(archive, join(scratch, basename(archive)));
+    else run(`corepack pnpm --filter open-kimi-web pack --pack-destination "${scratch}"`);
     const tarball = readdirSync(scratch).find((f) => f.endsWith('.tgz'));
     if (!tarball) throw new Error('no tarball produced');
     console.log(`packed ${tarball}`);
@@ -415,7 +421,7 @@ async function main() {
     writeFileSync(join(customWebDir, 'index.html'), '<!doctype html><html><head><title>pack smoke</title></head></html>');
     await assertPwaAssets(pkgDir, customWebDir, target.url);
     await assertLocalCaPackage(pkgDir, customWebDir, target.url, join(scratch, 'ca-home'));
-    const port = 23_000 + Math.floor(Math.random() * 20_000);
+    const port = await availableHttpPort();
     child = spawn(
       process.execPath,
       [
@@ -428,7 +434,9 @@ async function main() {
       ],
       {
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, HOME: debugHome, USERPROFILE: debugHome, OPEN_KIMI_WEB_HOME: debugHome },
+        env: { ...process.env, HOME: debugHome, USERPROFILE: debugHome, OPEN_KIMI_WEB_HOME: debugHome,
+          HTTPS_PROXY: 'http://127.0.0.1:1', https_proxy: 'http://127.0.0.1:1',
+          NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' },
       },
     );
     let log = '';

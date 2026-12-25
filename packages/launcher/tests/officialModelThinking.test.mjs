@@ -73,12 +73,12 @@ describe('official main model picker', () => {
   });
 
   it.each([
-    [modelThinkingFixture, '2.7.3'], [composerThinkingFixture, '2.8.0-rc.1'], [composerThinkingFixture, '2.8.1'],
     [registry, version], [switcher, version], [composerThinkingFixture + switcher, '2.8.0'],
     [registry + modelThinkingFixture, version], [modelThinkingFixture + switcher, version],
     [modelThinkingFixture.replace('next===current', 'next!==current'), version],
     [modelThinkingFixture.replace('supports(target,level)', 'defaults(target,level)'), version],
-    [modelThinkingFixture, '2.8.0'], [composerThinkingFixture + preview, '2.8.0'],
+    [composerThinkingFixture.replace('override.value===void 0', 'override.value===null'), 'unknown'],
+    [composerThinkingFixture + preview, '2.8.0'],
     [composerThinkingFixture.replace('"Composer"', '"SideChat"'), '2.8.0'],
   ])('retains the original for unknown or ambiguous structures %#', (source, exact) => {
     expect(patchOfficialModelThinking(source, exact)).toEqual({ text: source, patched: false });
@@ -104,9 +104,9 @@ describe('official 2.8.0 composer effort preview', () => {
     expect(result).toBe(expected);
   });
 
-  it('keeps the original preview code on 2.7.2', () => {
-    const result = patchOfficialModelThinking(composerThinkingFixture, '2.7.2');
+  it('recognizes a compatible composer without a version label', () => {
+    const result = patchOfficialModelThinking(composerThinkingFixture);
     expect(result.patched).toBe(true);
-    expect(result.text).toContain(preview);
+    expect(result.text).not.toContain(preview);
   });
 });

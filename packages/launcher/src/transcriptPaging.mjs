@@ -1,10 +1,9 @@
-const SUPPORTED_VERSIONS = new Set(['2.3.1', '2.4.1', '2.5.2']);
 const INITIAL_MAIN_TRANSCRIPT = new RegExp(
   '^/api/v1/sessions/[A-Za-z0-9_-]+/transcript\\?(?:agent_id=main&page_size=10|page_size=10&agent_id=main)(?![\\s\\S])',
 );
 
-export function supportsTranscriptPaging({ officialPresentation, officialWebVersion }) {
-  return officialPresentation === true && SUPPORTED_VERSIONS.has(officialWebVersion);
+export function supportsTranscriptPaging({ officialPresentation, metrics }) {
+  return officialPresentation === true && metrics?.capabilities?.transcriptPaging === true;
 }
 
 export function transcriptProxyPath(req, context) {

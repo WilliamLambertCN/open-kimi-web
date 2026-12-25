@@ -42,9 +42,9 @@ function unique(source, pattern) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-export function patchOfficialWorkspaceVideo(source, version) {
+export function patchOfficialWorkspaceVideo(source) {
   const unchanged = { text: source, patched: false };
-  if (!['2.8.0', '2.8.1'].includes(version) || !source.includes('__name:"FilePreview"')) return unchanged;
+  if (!source.includes('__name:"FilePreview"')) return unchanged;
   const file = unique(source, read);
   const outside = unique(source, host);
   const view = unique(source, render);

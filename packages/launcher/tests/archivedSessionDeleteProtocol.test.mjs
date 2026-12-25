@@ -50,7 +50,7 @@ function watchMutations(view) {
   return state;
 }
 
-function install({ listPath = legacyUrl, page = legacyPage(), officialWebVersion = '2.6.1' } = {}) {
+function install({ listPath = legacyUrl, page = legacyPage(), capabilities } = {}) {
   const frame = document.createElement('iframe');
   document.body.append(frame);
   frames.push(frame);
@@ -71,7 +71,7 @@ function install({ listPath = legacyUrl, page = legacyPage(), officialWebVersion
   view.fetch = nativeFetch;
   const state = watchMutations(view);
   const html = addMobilePresentation('<html><head><script type="module" src="/official.js"></script></head></html>', {
-    officialWebVersion,
+    capabilities,
   });
   const names = [...html.matchAll(/<script src="\/__open-kimi-mobile\/([^"]+)"/g)].map((match) => match[1]);
   if (names.includes('archivedSessionDelete.js')) {
@@ -285,8 +285,8 @@ describe('archive protocol distinction', () => {
     expectNoActions(ui);
   });
 
-  it('leaves the 2.7.2 official action as the only delete path', async () => {
-    const ui = install({ officialWebVersion: '2.7.2', listPath: unifiedUrl, page: {
+  it('leaves the matched official action as the only delete path', async () => {
+    const ui = install({ capabilities: { nativeArchiveDelete: true }, listPath: unifiedUrl, page: {
       items: [archivedItemV1('session_archived')], total: 1, has_more: false,
     } });
     const nativeButton = ui.view.document.createElement('button');

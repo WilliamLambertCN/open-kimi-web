@@ -1,9 +1,13 @@
 import { createServer, request } from 'node:http';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createLauncher } from '../../packages/launcher/src/serve.mjs';
 import { availableHttpPort, listenHttp } from '../testkit/httpPort.mjs';
+import { legacyPaging, ordinalTurns } from '../../packages/launcher/tests/testkit/officialWebCapabilities.mjs';
 
 const active = [];
 const basePath = '/api/v1/sessions/qa-session_1/transcript';
@@ -16,7 +20,12 @@ const responseBody = Buffer.from(JSON.stringify({ code: 0, data: {
   agents: [{ agentId: 'main', type: 'main' }], interactions: [], pending_interactions: [],
 } }));
 
-async function start(options = {}, handler) {
+async function start({ bundle = legacyPaging, ...options } = {}, handler) {
+  const publicDir = await mkdtemp(join(tmpdir(), 'okw-transcript-'));
+  active.push(() => rm(publicDir, { recursive: true, force: true }));
+  await mkdir(join(publicDir, 'assets'));
+  await writeFile(join(publicDir, 'index.html'), '<script type="module" src="/assets/main.js"></script>');
+  await writeFile(join(publicDir, 'assets/main.js'), bundle);
   const received = [];
   const upstream = createServer((req, res) => {
     received.push({ url: req.url, method: req.method, auth: req.headers.authorization,
@@ -28,7 +37,7 @@ async function start(options = {}, handler) {
   await listenHttp(upstream);
   active.push(() => new Promise((done) => { upstream.closeAllConnections(); upstream.close(done); }));
   const launcher = await createLauncher({ target: `http://127.0.0.1:${upstream.address().port}`,
-    publicDir: '.', host: '127.0.0.1', port: await availableHttpPort(), interfaces: [], officialPresentation: true,
+    publicDir, host: '127.0.0.1', port: await availableHttpPort(), interfaces: [], officialPresentation: true,
     officialWebVersion: '2.4.1', ...options });
   active.push(() => launcher.close());
   return { launcher, received };
@@ -53,7 +62,8 @@ afterEach(async () => {
 });
 
 describe('real launcher initial transcript paging', () => {
-  it.each(['2.3.1', '2.4.1'])('changes only the upstream page size for enhanced %s', async (officialWebVersion) => {
+  it.each(['2.4.1', '9.9.9', undefined])('changes only the initial page size for the supported bundle (%s)', async (label) => {
+    const officialWebVersion = label;
     const { launcher, received } = await start({ officialWebVersion });
     const result = await raw(launcher.url, basePath + query);
     expect(received).toEqual([{ url: basePath + '?agent_id=main&page_size=1', method: 'GET',
@@ -76,11 +86,10 @@ describe('real launcher initial transcript paging', () => {
   });
 
   it.each([
-    { officialPresentation: false, officialWebVersion: '2.4.1' },
-    { officialPresentation: true, officialWebVersion: '2.1.1' },
-    { officialPresentation: true, officialWebVersion: '2.4.2' },
-    { officialPresentation: true, officialWebVersion: undefined },
-  ])('leaves a custom UI or unverified version transparent (%j)', async (options) => {
+    { officialPresentation: false },
+    { bundle: legacyPaging + ordinalTurns },
+    { bundle: 'const unrelated=1;' },
+  ])('leaves a custom UI, native turns or an unrecognized bundle transparent (%j)', async (options) => {
     const { launcher, received } = await start(options);
     const result = await raw(launcher.url, basePath + query);
     expect(received[0].url).toBe(basePath + query);

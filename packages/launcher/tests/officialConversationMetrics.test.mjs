@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { patchOfficialRequestMetrics } from '../src/officialRequestMetrics.mjs';
-import { conversationFixture as fixture, conversationTurn } from './testkit/officialConversationMetrics.mjs';
+import { conversationFixture as fixture, conversationTurn, indexedConversationFixture as indexed, sideProjectionFixture }
+  from './testkit/officialConversationMetrics.mjs';
 
-async function executable(source = fixture) {
+async function executable(source = fixture, exports = 'project,Timing,ij') {
   const result = patchOfficialRequestMetrics(source);
   expect(result.patched).toBe(true);
-  return import(`data:text/javascript;base64,${Buffer.from(result.text + '\nexport {project,Timing,ij};').toString('base64')}`);
+  return import(`data:text/javascript;base64,${Buffer.from(`${result.text}\nexport {${exports}};`).toString('base64')}`);
 }
 
 describe('conversation item metrics adapter', () => {
@@ -75,6 +76,82 @@ describe('conversation item metrics adapter', () => {
         .replace('Nt.debug??[]', 'Nt.unknown??[]'),
       fixture.replace('case"reasoning"', 'case"thought"').replace('...mS(C)', '')]) {
       expect(patchOfficialRequestMetrics(changed)).toEqual({ text: changed, patched: false });
+    }
+  });
+});
+
+describe('indexed official conversation projection', () => {
+  it('attaches one metric to the last rendered item of each terminal step, including native empty-part timing', async () => {
+    const { project } = await executable(indexed, 'project');
+    const turn = conversationTurn();
+    const step = turn.steps[0];
+    const timing = { first_token_ms: 180, stream_ms: 800 };
+    turn.steps.push({ ...step, index: 2, outcome: 'failed' }, { ...step, index: 3, outcome: 'interrupted' },
+      { ...step, index: 4, outcome: 'running' });
+    turn.items.push({ type: 'assistant_message', item_id: 'step-uuid:2', step_index: 1, text: '', debug: { timing } },
+      { type: 'tool_call', item_id: 'hidden-tool', step_index: 1, hidden: true },
+      { type: 'tool_call', item_id: 'visible-tool', step_index: 2 },
+      { type: 'reasoning', item_id: 'interrupted', step_index: 3, text: 'Interrupted response' },
+      { type: 'assistant_message', item_id: 'running', step_index: 4, text: 'Running response' });
+    const rows = project([turn]);
+    expect(rows.map((row) => row.kind)).toEqual(['thinking', 'text', 'tool', 'thinking', 'text']);
+    expect(rows[1].debug[0]).toEqual({ timing });
+    expect(rows.flatMap((row) => row.debug ?? []).filter((debug) => debug.__okw).map(({ __okw }) => __okw))
+      .toEqual([
+        expect.objectContaining({ item: 'step-uuid:1', index: 1, state: 'completed', timing, usage: step.usage }),
+        expect.objectContaining({ item: 'visible-tool', index: 2, state: 'failed' }),
+        expect.objectContaining({ item: 'interrupted', index: 3, state: 'interrupted' }),
+      ]);
+  });
+
+  it('keeps native debug behind its setting in all three renderer contexts and preserves side identity', async () => {
+    const { project, projectSide, main, folded, activity } = await executable(indexed + sideProjectionFixture,
+      'project,projectSide,main,folded,activity');
+    const turn = conversationTurn();
+    turn.items[1].debug = { provider: 'fixture', usage: turn.steps[0].usage };
+    const sideBlock = projectSide([turn])[1];
+    for (const render of [main, folded, activity]) {
+      const withoutDebug = render(sideBlock, false).children;
+      expect(withoutDebug).toHaveLength(1);
+      expect(withoutDebug[0].props.class).toBe('step-timing');
+      expect(JSON.parse(withoutDebug[0].props['data-okw-conversation'])).toMatchObject({
+        session: 'session', agent: 'agent-0', turn: turn.turn_id, index: 1,
+      });
+      const withDebug = render(sideBlock, true).children;
+      expect(withDebug.map(({ props }) => props.class)).toEqual(['request-debug', 'step-timing']);
+      expect(withDebug[0].children.map((node) => node.children)).toEqual(['native usage', 'fixture']);
+      expect(render({ kind: 'text', debug: [turn.items[1].debug] }, false)).toBeNull();
+    }
+    expect(project([turn])[1].debug.at(-1).__okw.agent).toBeUndefined();
+    expect(main({ ...sideBlock, kind: 'browser-retry' }, false)).toBeNull();
+    expect(activity({ ...sideBlock, kind: 'notification' }, false)).toBeNull();
+  });
+
+  it('leaves the entry untouched if the indexed structure is incomplete or occurs more than once', () => {
+    for (const changed of [indexed + indexed, indexed.replace('P.blocks.push($)', 'P.entries.push($)'),
+      indexed.replace('F.kind!=="browser-retry"', 'F.kind!=="other"'), indexed.replace('B.debug??[]', 'B.unknown??[]')]) {
+      const source = changed + sideProjectionFixture;
+      expect(patchOfficialRequestMetrics(source)).toEqual({ text: source, patched: false });
+    }
+  });
+});
+
+describe('official side projection', () => {
+  it('carries the native agent through to the rendered step', async () => {
+    const { projectSide, project, Timing } = await executable(fixture + sideProjectionFixture, 'projectSide,project,Timing');
+    const turn = conversationTurn();
+    const [side, main] = [projectSide([turn]), project([turn])];
+    const node = Timing.setup({ debug: side[1].debug[0] })();
+    expect(JSON.parse(node.props['data-okw-conversation'])).toMatchObject({ session: 'session', agent: 'agent-0' });
+    expect(main[1].debug[0].__okw.agent).toBeUndefined();
+  });
+  it('falls back to the existing adapter on missing or ambiguous side projection', () => {
+    for (const extra of [sideProjectionFixture.replace('sideChatTurnsOf:', 'unknown:'),
+      sideProjectionFixture + sideProjectionFixture]) {
+      const result = patchOfficialRequestMetrics(fixture + extra);
+      expect(result.patched).toBe(true);
+      expect(result.sideAgent).toBeUndefined();
+      expect(result.text).not.toContain('okwMetricsAgent');
     }
   });
 });

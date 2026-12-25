@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { createDebugLog } from '../../packages/launcher/src/debugLog.mjs';
 import { createLauncher } from '../../packages/launcher/src/serve.mjs';
 import { availableHttpPort, listenHttp } from '../testkit/httpPort.mjs';
+import { legacyPaging } from '../../packages/launcher/tests/testkit/officialWebCapabilities.mjs';
 
 export const markers = {
   token: 'fictional-token-privacy-7351', cookie: 'fictional-cookie-privacy-7351',
@@ -45,7 +46,9 @@ export async function fixture({ handler, upgrade, debug = true, launcherOptions 
   own(() => rmSync(home, { recursive: true, force: true }));
   const publicDir = join(home, 'public');
   mkdirSync(join(publicDir, 'assets'), { recursive: true });
-  writeFileSync(join(publicDir, 'index.html'), '<html><head></head><body>isolated fixture</body></html>');
+  writeFileSync(join(publicDir, 'index.html'), '<html><head><script type="module" src="/assets/fixture.js"></script>' +
+    '</head><body>isolated fixture</body></html>');
+  writeFileSync(join(publicDir, 'assets', 'fixture.js'), legacyPaging);
   writeFileSync(join(publicDir, 'assets', 'fixture-HASH.txt'), payload);
   const received = [];
   const receivedWs = [];

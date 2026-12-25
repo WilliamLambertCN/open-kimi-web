@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { addMobilePresentation } from '../src/officialPresentation.mjs';
+import { officialWebCapabilities } from '../src/officialWebCapabilities.mjs';
+import { builtInSideScroll, modernSideScroll } from './testkit/officialWebCapabilities.mjs';
 
 const source = readFileSync(resolve('packages/launcher/src/mobile/sideChatScroll.js'), 'utf8');
 const frames = [];
@@ -56,33 +58,18 @@ afterEach(() => {
 });
 
 describe('Side Chat streaming scroll guard', () => {
-  it.each([undefined, null, 'invalid', '0.43.1', '2.1.1', '2.2.0', '2.2.99', '2.3.0-beta.1'])(
-    'loads before the official module for legacy or unknown bundle %s',
-    (officialWebVersion) => {
-      const html = '<head><script type="module" src="/assets/index.js"></script></head>';
-      const injected = addMobilePresentation(html, { officialWebVersion });
-      expect(injected).toContain('/__open-kimi-mobile/sideChatScroll.js');
-      expect(injected.indexOf('/__open-kimi-mobile/sideChatScroll.js'))
-        .toBeLessThan(injected.indexOf('<script type="module"'));
-      expect(injected).toBe(addMobilePresentation(html));
-    },
-  );
+  const html = '<head><script type="module" src="/assets/index.js"></script></head>';
+  const inject = (bundle) => addMobilePresentation(html, { capabilities: officialWebCapabilities(bundle) });
+  const script = '/__open-kimi-mobile/sideChatScroll.js';
+  it.each(['', builtInSideScroll.replace('onScrollPassive:', 'onOther:'),
+    modernSideScroll.replace('SideChatPanel', 'Other')])('loads before boot for an unrecognized scroll contract %#', (bundle) => {
+    const injected = inject(bundle);
+    expect(injected).toContain(script);
+    expect(injected.indexOf(script)).toBeLessThan(injected.indexOf('<script type="module"'));
+  });
 
-  it.each(['2.3.0', '2.3.0+build.1', '2.3.1', '2.3.1-beta.1', '2.10.0', '3.0.0'])(
-    'leaves native Side Chat scrolling alone for official bundle %s',
-    (officialWebVersion) => {
-      const html = '<head><script type="module" src="/assets/index.js"></script></head>';
-      const injected = addMobilePresentation(html, { officialWebVersion });
-      expect(injected).not.toContain('/__open-kimi-mobile/sideChatScroll.js');
-      expect(injected).toBe(addMobilePresentation(html)
-        .replace('<script src="/__open-kimi-mobile/sideChatScroll.js"></script>\n', ''));
-    },
-  );
-
-  it('also skips the retired guard when the page has no module script', () => {
-    const injected = addMobilePresentation('<head></head>', { officialWebVersion: '2.3.1' });
-    expect(injected).not.toContain('/__open-kimi-mobile/sideChatScroll.js');
-    expect(injected).toContain('/__open-kimi-mobile/presentation.js');
+  it.each([builtInSideScroll, modernSideScroll])('leaves verified native Side Chat scrolling alone %#', (bundle) => {
+    expect(inject(bundle)).toBe(addMobilePresentation(html).replace(`<script src="${script}"></script>\n`, ''));
   });
 
   it('follows new output until the reader scrolls up, then resumes at the bottom', async () => {

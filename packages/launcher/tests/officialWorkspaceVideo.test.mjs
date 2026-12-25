@@ -3,22 +3,12 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { patchOfficialWorkspaceVideo } from '../src/officialWorkspaceVideo.mjs';
 
-const outside = 'else{try{const file=await api.readHostFileContent(target.path);if(seq!==latest)return;' +
-  'normalized.value=null,state.value={path:target.path,content:file.content,encoding:file.encoding}}' +
-  'catch(err){state.value=err.message||t("filePreview.errors.notFound")||t("filePreview.errors.loadFailed")}return}';
-const read = 'try{const file=await api.readFileContent(resolve(result.path));if(seq!==latest)return;' +
-  'file?(state.value={...file,path:file.path||result.path},loaded.value+=1):t("filePreview.errors.loadFailed")}' +
-  'catch(err){state.value=err.message}';
-const render = 'function render(kind,e){return kind.value==="image"?"image":kind.value==="text"?' +
-  '(block(),el("div",style,[child(code,{value:1},null,8,["line-numbers","wrap"])])):' +
-  '(block(),el("div",style,[child("span",t("filePreview.binaryNoPreview",{mime:e.file.mime}))]))}';
-const fixture = `const component={__name:"FilePreview"};async function preview(target,inside){` +
-  `if(inside){}${outside}const result=target;${read}}${render}`;
+import { workspaceVideoFixture as fixture } from './testkit/officialWorkspaceVideo.mjs';
 const script = readFileSync(new URL('../src/mobile/workspaceVideoPreview.js', import.meta.url), 'utf8');
 const ticket = '/__open-kimi-mobile/workspace-video/play/12345678-abcd-4321-abc0-123456789abc';
 
-function setup(version = '2.8.0') {
-  const patched = patchOfficialWorkspaceVideo(fixture, version);
+function setup() {
+  const patched = patchOfficialWorkspaceVideo(fixture);
   expect(patched.patched).toBe(true);
   const state = { value: null };
   const path = 'folder/clip.MP4';
@@ -34,8 +24,8 @@ function setup(version = '2.8.0') {
 }
 
 describe('official workspace MP4 preview', () => {
-  it.each(['2.8.0', '2.8.1'])('renders a native player without a full file read on %s', async (version) => {
-    const { run, path, state, api, fetch } = setup(version);
+  it('renders a native player without a full file read', async () => {
+    const { run, path, state, api, fetch } = setup();
     await run.preview({ path }, true);
     expect(fetch).toHaveBeenCalledWith(`/__open-kimi-mobile/workspace-video/api/v1/sessions/session/fs/${path}:download`,
       expect.objectContaining({ method: 'POST', headers: { authorization: 'Bearer fixture' }, credentials: 'same-origin' }));
@@ -65,8 +55,9 @@ describe('official workspace MP4 preview', () => {
     await run.preview({ path }, true);
     expect(state.value).toContain('Could not read');
   });
-  it.each([['2.8.2', fixture], ['2.8.1', fixture + fixture], ['2.8.0', fixture.replace('binaryNoPreview', 'changed')],
-    ['2.8.0', fixture.replace('errors.notFound', 'changed')]])('does not partially patch an unknown structure %#', (v, input) => {
-    expect(patchOfficialWorkspaceVideo(input, v)).toEqual({ patched: false, text: input });
-  });
+  it.each([fixture + fixture, fixture.replace('binaryNoPreview', 'changed'),
+    fixture.replace('errors.notFound', 'changed'), fixture.replace('__name:"FilePreview"', '__name:"Other"')])(
+    'does not partially patch an unknown structure %#', (input) => {
+      expect(patchOfficialWorkspaceVideo(input)).toEqual({ patched: false, text: input });
+    });
 });

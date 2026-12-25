@@ -66,8 +66,8 @@ describe('saved subagent candidate removal', () => {
     });
 
   it.each([
-    ['2.8.0', null], ['2.8.1', '0'], ['9.9.9', null], [null, '1'],
-  ])('requires both exact API metadata and the managed page marker (%s, %s)', async (version, poolFileEdit) => {
+    ['2.8.0', null], ['2.8.1', '0'], ['9.9.9', null], [null, '0'],
+  ])('requires the managed page capability, independent of the API label (%s, %s)', async (version, poolFileEdit) => {
     const ui = await openPool({ version, poolFileEdit, section: last });
     expect(removeButton(ui, fast).hidden).toBe(true);
     expect(ui.button('limitation').hidden).toBe(false);

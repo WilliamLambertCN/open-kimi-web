@@ -11,9 +11,9 @@ const mediaDimensions = new RegExp(
   `return ${use('dimensions')}\\?\\{src:${use('url')},\\.\\.\\.${use('dimensions')},` +
   `objectUrl:${local('objectUrl')}\\}:\\(${use('objectUrl')}&&URL\\.revokeObjectURL\\(${use('objectUrl')}\\),null\\)\\}`, 'g');
 
-export function patchOfficialImagePreview(source, version) {
+export function patchOfficialImagePreview(source) {
   const unchanged = { text: source, patched: false };
-  if (!['2.7.2', '2.8.0'].includes(version) || !source.includes('__name:"MediaLightbox"')) return unchanged;
+  if (!source.includes('__name:"MediaLightbox"')) return unchanged;
   const matches = [...source.matchAll(mediaDimensions)];
   if (matches.length !== 1) return unchanged;
   const match = matches[0];

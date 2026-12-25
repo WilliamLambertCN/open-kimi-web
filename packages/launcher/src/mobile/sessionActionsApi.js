@@ -2,23 +2,20 @@
   const installed = Symbol.for('open-kimi-web.session-actions-api');
   if (!window[installed]) {
     window[installed] = true;
-    const storageKey = 'kimi-web.pinned-sessions';
     const nativeFetch = window.fetch;
     const headers = new Headers();
     const observers = new Set();
     const records = new Map();
     const pending = new Set();
+    let nativePins;
     const text = (zh, en) => window.__okwLocale?.text(zh, en) ?? en;
     const validId = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(id);
     const error = (code) => Object.assign(new Error(code), { code });
     const notify = () => observers.forEach((listener) => listener());
     const pins = () => {
-      let stored;
-      try { stored = JSON.parse(localStorage.getItem(storageKey) ?? '[]'); } catch { throw error('storage'); }
-      if (!Array.isArray(stored) || stored.some((id) => !validId(id))) throw error('storage');
-      return [...new Set(stored)];
+      const ids = nativePins?.read();
+      return Array.isArray(ids) ? [...new Set(ids.filter(validId))] : [];
     };
-    const safePins = () => { try { return pins(); } catch { return []; } };
     const displayString = (value, fallback) => typeof value === 'string' && value ? value : fallback;
     const project = (item) => {
       const meta = item.meta ?? item;
@@ -27,7 +24,7 @@
     };
     const remember = (item) => {
       const id = item?.id;
-      if (!validId(id) || item.host_id || !safePins().includes(id)) return;
+      if (!validId(id) || item.host_id || !pins().includes(id)) return;
       const next = project(item);
       if (JSON.stringify(records.get(id)) === JSON.stringify(next)) return;
       records.set(id, next); notify();
@@ -66,29 +63,10 @@
     };
     const sameOriginResponse = (response) => !response.redirected &&
       (!response.url || new URL(response.url).origin === location.origin);
-    let uploads = 0;
-    const fileUpload = (input, method) => {
-      try {
-        const url = new URL(String(input), location.href);
-        return String(method).toUpperCase() === 'POST' && url.origin === location.origin && url.pathname === '/api/v1/files';
-      } catch { return false; }
-    };
-    const fetchUpload = (input, options) => {
-      const request = input instanceof Request ? input : null;
-      return fileUpload(request?.url ?? input, requestMethod(request, options));
-    };
-    const beginUpload = () => {
-      uploads += 1; let active = true;
-      return () => { if (active) { active = false; uploads -= 1; } };
-    };
-    const observeUpload = (result, upload) => {
-      if (upload) { const finish = beginUpload(); void result.then(finish, finish); }
-    };
     window.fetch = function sessionActionsFetch(input, options) {
       let observe = false;
       try { observe = observeRequest(input, options); } catch { /* Keep the original request validation. */ }
       const result = nativeFetch.apply(this, arguments);
-      observeUpload(result, fetchUpload(input, options));
       if (observe) void result.then((response) => {
         if (response.ok && sameOriginResponse(response)) {
           void response.clone().json().then(observeBody).catch(() => {});
@@ -96,20 +74,6 @@
       }).catch(() => {});
       return result;
     };
-    const trackXhrUploads = () => {
-      const prototype = window.XMLHttpRequest?.prototype;
-      if (!prototype) return;
-      const open = prototype.open; const send = prototype.send; const targets = new WeakMap();
-      prototype.open = function sessionUploadOpen(method, url) {
-        const result = open.apply(this, arguments); targets.set(this, fileUpload(url, method)); return result;
-      };
-      prototype.send = function sessionUploadSend() {
-        if (!targets.get(this)) return send.apply(this, arguments);
-        const finish = beginUpload(); this.addEventListener('loadend', finish, { once: true });
-        try { return send.apply(this, arguments); } catch (failure) { finish(); throw failure; }
-      };
-    };
-    trackXhrUploads();
     const routeId = () => {
       const match = /^\/sessions\/([^/]+)\/?$/.exec(location.pathname);
       if (!match) return null;
@@ -162,7 +126,9 @@
     };
     window.__okwSessionActions = {
       validId, routeId, routeSupported, navigate, pins,
-      hasUploads: () => uploads > 0,
+      canPin: () => Boolean(nativePins),
+      connectPins(read, pin, unpin) { nativePins = { read, pin, unpin }; notify(); },
+      pinsChanged: notify,
       record: (id) => records.get(id),
       observe: (listener) => { observers.add(listener); },
       async read(id) { const item = await request(id, false); remember(item); return item; },
@@ -173,9 +139,8 @@
       },
       setPinned(id, enabled) {
         if (!validId(id)) throw error('identity');
-        const current = pins();
-        const next = enabled ? [...new Set([...current, id])] : current.filter((value) => value !== id);
-        try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { throw error('storage'); }
+        if (!nativePins) throw error('unavailable');
+        try { (enabled ? nativePins.pin : nativePins.unpin)(id); } catch { throw error('pin'); }
         notify();
       },
       failure(failure) {
@@ -183,8 +148,7 @@
           auth: ['页面授权尚未就绪或已失效，请刷新后重试。', 'Authorization is unavailable or expired. Refresh and retry.'],
           identity: ['未能确认所选会话，未执行操作。请重新打开列表后重试。',
             'The selected session could not be verified. No action was taken. Reopen the list and retry.'],
-          storage: ['无法保存置顶设置，请检查浏览器存储权限。', 'Cannot save pins. Check browser storage permissions.'],
-          uploading: ['附件仍在准备，请等上传完成后再修改置顶。', 'Attachments are still preparing. Wait before changing pins.'],
+          pin: ['未能更改会话的置顶状态，请重试。', 'Could not change the pinned status of the session. Try again.'],
           busy: ['会话仍在运行，请等任务结束后再分叉。', 'The session is running. Wait until it finishes before forking.'],
           occupied: ['会话由其他进程占用或状态已变化，请先在原会话中处理。',
             'Another process owns this session, or its state changed. Resolve this in the original session first.'],
@@ -199,6 +163,5 @@
         return text(...(messages[failure?.code] ?? messages.failed));
       },
     };
-    window.addEventListener('storage', (event) => { if (event.key === storageKey || event.key === null) notify(); });
   }
 }
