@@ -6,9 +6,9 @@
 
 ## 安装
 
-本项目不发布到 npm registry。[`v2.9.1-r4`][current-release] 恢复手机端添加供应商和候选池移除入口，
-并随包附带官方 2.9.1 网页资源。既有 2.8.0 兼容路径不变。
-请求指标按完整代码结构决定是否启用，不按版本号限制；已实测官方 `2.5.2`／`2.5.3`／`2.6.0`／`2.6.1`／`2.8.0`。
+本项目不发布到 npm registry。[`v2.11.0-r1`][current-release] 内置官方 2.11.0 网页及许可证。
+连接同版本后端时无需另下载网页。其他版本仍使用与各自后端匹配的资源。
+请求指标按代码结构启用。已实测官方 2.11.0 的主聊和侧聊；[历史验证范围](../../UPSTREAM.md#request-metrics)另列。
 每次调用保留 TTFT、包含等待的平均 TPS、缓存命中和侧聊独立选模。
 手机和电脑都可从设置重启受管服务。双端菜单、手机置顶、局域网 CA 和 App 安装入口保留。
 更新后请手动重启并刷新；不升级已有官方 Kimi、不改会话、模型配置或网络，也不强制开启实验功能。
@@ -666,7 +666,7 @@ MIT — 见包内 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。含 Moonshot AI 的 M
 
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.9.1-r4
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.11.0-r1
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
