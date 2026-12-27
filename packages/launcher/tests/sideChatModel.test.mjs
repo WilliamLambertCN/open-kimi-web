@@ -19,6 +19,26 @@ const input = (env, value) => {
 const keyboard = (env, key) => env.doc.querySelector('dialog input').dispatchEvent(
   new env.view.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
+describe('side chat effort following labels', () => {
+  it('names the subagent effort and target default when native following is enabled', async () => {
+    const env = setup({ subagentDefault: true }); env.tabs(); await env.auth(); await flush();
+    env.locale('zh'); await open(env); choose(env, 'fast');
+    expect(env.doc.querySelector('dialog select option[value=""]').textContent).toBe('跟随子代理兼容档位');
+    expect(env.doc.querySelector('.okw-sidechat-hint').textContent).toBe(
+      '优先使用子代理的思考档位；所选模型不支持时，使用该模型的默认档位。');
+    expect([...env.doc.querySelectorAll('.model-name')].map((node) => node.textContent)).toContain('跟随子代理模型');
+    env.locale('en');
+    expect(env.doc.querySelector('dialog select option[value=""]').textContent).toBe('Follow compatible subagent effort');
+    await env.settle();
+  });
+  it('keeps the main effort description for the legacy fallback', async () => {
+    const env = await prepare(); env.locale('zh'); await open(env); choose(env, 'fast');
+    expect(env.doc.querySelector('dialog select option[value=""]').textContent).toBe('跟随兼容档位');
+    expect(env.doc.querySelector('.okw-sidechat-hint').textContent).toContain('主模型');
+    await env.settle();
+  });
+});
+
 describe('side chat model picker', () => {
   it('adds one entry and applies a page-only choice with focus restoration', async () => {
     const env = await prepare(); await open(env); choose(env, 'fast'); action(env, 'Use model'); await flush();

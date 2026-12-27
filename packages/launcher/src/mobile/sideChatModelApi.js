@@ -31,26 +31,44 @@
       return available.includes('on') ? 'on' : 'off';
     };
     const hasSubagentDefault = !!document.head.querySelector('meta[name="okw-sidechat-subagent-default"]');
+    const resolveSelection = (selected, preferred, resolveThinking) => {
+      const model = models.find((item) => item.id === selected.model);
+      if (!model) throw new Error('modelMissing');
+      const inherited = efforts(model).includes(preferred) ? preferred : resolveThinking(selected.model);
+      return { model: selected.model, thinking: thinking(model, selected.effort, inherited) };
+    };
+    const fixedCandidate = (section) => {
+      if (section?.followMain || section?.providers?.length) return '';
+      const aliases = Object.keys(section?.models ?? {});
+      return aliases.length === 1 ? aliases[0] : '';
+    };
+    const subagentChoice = (section, selected) => {
+      const defaults = window.__okwMobileSubagentApi.choiceFor(section);
+      if (defaults.model) return defaults;
+      const model = fixedCandidate(section);
+      return { model, effort: section?.models?.[selected || model]?.effort ?? '' };
+    };
     const resolvePrompt = async (session, agent, getConfig, main, resolveThinking) => {
-      const selected = choices.get(key(session, agent));
-      if (selected?.model === null) return { model: main, thinking: resolveThinking(main) };
-      if (selected) {
-        const model = models.find((item) => item.id === selected.model);
-        if (!model) throw new Error('modelMissing');
-        return { model: selected.model, thinking: thinking(model, selected.effort, resolveThinking(main)) };
-      }
+      const selected = choices.get(key(session, agent)) ?? { model: '', effort: '' };
+      if (selected.model === null) return { model: main, thinking: resolveThinking(main) };
+      if (selected.effort) return resolveSelection(selected, '', resolveThinking);
       const config = await getConfig();
-      const defaults = window.__okwMobileSubagentApi.choiceFor(config.secondaryModel);
-      const model = defaults.model || main;
-      return { model, thinking: (defaults.model && defaults.effort) || resolveThinking(model) };
+      const defaults = subagentChoice(config.secondaryModel, selected.model);
+      const model = selected.model || defaults.model || main;
+      const effort = defaults.effort || resolveThinking(model);
+      return selected.model ? resolveSelection(selected, effort, resolveThinking) : { model, thinking: effort };
+    };
+    const promptSession = (pathname, method) => {
+      const match = /^\/api\/v1\/sessions\/([\w-]{1,200})\/prompts(?:\/([\w-]{1,200}))?$/.exec(pathname);
+      if (!match) return null;
+      return method === (match[2] ? 'PUT' : 'POST') ? match[1] : null;
     };
     const route = (resource, options) => {
       try {
         const request = resource instanceof Request;
         const url = new URL(request ? resource.url : String(resource), location.href);
-        const match = /^\/api\/v1\/sessions\/([\w-]{1,200})\/prompts$/.exec(url.pathname);
         const method = options?.method ?? (request ? resource.method : 'GET');
-        return url.origin === location.origin && method.toUpperCase() === 'POST' && match ? match[1] : null;
+        return url.origin === location.origin ? promptSession(url.pathname, method.toUpperCase()) : null;
       } catch { return null; }
     };
     const patch = (session, raw, selection) => {
