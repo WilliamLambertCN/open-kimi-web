@@ -4,6 +4,26 @@ Open Kimi Web serves the official Kimi Code web bundle and adds a small
 launcher and presentation layer. It does not maintain a separate frontend
 or a vendored transcript implementation.
 
+## Question card contrast and side-chat selection (2.11.0-r2)
+
+Atmospheric themes apply their existing raised surface to the native question card on desktop and mobile. This changes
+only its background, not the geometry, native answer actions or Original appearance. Official 2.11 uses a translucent
+background token that is light under the native light scheme; the previous themed override applied only on mobile.
+An isolated official 2.11.0 app verified short and long questions across five themes at desktop and 390px touch sizes,
+plus Original light and dark. Native selection, submission, minimize, expansion and dismissal passed. Sampled title,
+option and description contrast exceeded 4.5:1 in every short-question view. These are Chrome viewport checks, not an
+Android device test.
+
+The side-chat send patch recognizes both the legacy flow and the official 2.11 idempotent PUT flow. It reads config
+from the session owner's device, including the first question passed with `/btw`. An explicit model and effort win;
+otherwise a selected candidate uses its configured compatible effort, with the native fallback when unsupported.
+A single fixed candidate can supply the default. Multiple candidates or dynamic provider pools do not imply a default.
+Choices stay within the current side chat and are cleared on reload; no main model or global config is written.
+
+An isolated official 2.11.0 backend and local provider verified the actual models and efforts in ten native PUT requests,
+including first send, explicit choices, restored following, reload and config changes. This is routing verification,
+not a measurement of a hosted model's speed. Native workspace trust checks are unchanged.
+
 ## Kimi Code 2.11.0 Web release
 
 Open Kimi Web 2.11.0-r1 bundles the exact official 2.11.0 Web assets and MIT license from the verified npm tarball.

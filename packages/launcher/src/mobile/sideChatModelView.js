@@ -6,12 +6,20 @@
   };
   const button = (className = '') => { const node = el('button', className); node.type = 'button'; return node; };
   const subagent = () => window.__okwSideChatModelApi.hasSubagentDefault;
+  const effortCopy = () => subagent() ? {
+    zh: { auto: '跟随子代理兼容档位', hint: '优先使用子代理的思考档位；所选模型不支持时，使用该模型的默认档位。' },
+    en: { auto: 'Follow compatible subagent effort',
+      hint: 'Uses the subagent effort when supported; otherwise uses the selected model’s default effort.' },
+  } : {
+    zh: { auto: '跟随兼容档位', hint: '沿用主模型的兼容档位；不支持时自动开启或关闭思考。' },
+    en: { auto: 'Auto', hint: 'Uses the main effort when supported; otherwise turns thinking on or off.' },
+  };
   const copy = () => window.__okwLocale?.current() === 'zh' ? {
     title: '侧聊模型', follow: subagent() ? '跟随子代理模型' : '跟随主模型', main: '跟随主模型', mainHint: '始终使用主聊天当前的模型。',
-    description: subagent() ? '默认使用子代理模型；未设置时使用主模型。手动选择仅对当前侧聊生效，刷新后恢复默认。' :
+    description: subagent() ? '有固定子代理模型时使用它，否则使用主模型。手动选择仅对当前侧聊生效，刷新后恢复默认。' :
       '只用于此侧聊；刷新页面后恢复跟随主模型。',
     search: '搜索模型或供应商…', all: '全部', provider: '供应商', unknown: '未提供供应商',
-    effort: '思考档位', auto: '跟随兼容档位', hint: '沿用主模型的兼容档位；不支持时自动开启或关闭思考。',
+    effort: '思考档位', ...effortCopy().zh,
     apply: '使用', cancel: '取消', retry: '重试', loading: '正在加载…', empty: '没有匹配的模型',
     noModels: '尚未配置模型；仍可跟随主模型。',
     authPending: '页面授权尚未就绪，请稍后重试。', authExpired: '授权已失效，请刷新页面。',
@@ -22,11 +30,11 @@
   } : {
     title: 'Side chat model', follow: subagent() ? 'Follow subagent model' : 'Follow main model',
     main: 'Follow main model', mainHint: 'Always use the current model from the main chat.',
-    description: subagent() ? 'Uses the subagent model, or the main model if none is set. Reload to clear a manual choice.' :
+    description: subagent() ? 'Uses a fixed subagent model, or the main model if no unique default is set. ' +
+      'Reload to clear a manual choice.' :
       'Only for this side chat; reload to follow the main model.',
     search: 'Search models or providers…', all: 'All', provider: 'Provider', unknown: 'Provider unavailable',
-    effort: 'Thinking effort', auto: 'Auto',
-    hint: 'Uses the main effort when supported; otherwise turns thinking on or off.',
+    effort: 'Thinking effort', ...effortCopy().en,
     apply: 'Use model', cancel: 'Cancel', retry: 'Retry', loading: 'Loading…', empty: 'No matching models',
     noModels: 'No configured models; you can still follow the main model.',
     authPending: 'Page authorization is not ready; try again shortly.', authExpired: 'Authorization expired; refresh this page.',
