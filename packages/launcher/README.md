@@ -6,10 +6,11 @@
 
 ## 安装
 
-本项目不发布到 npm registry。[`v2.11.0-r1`][current-release] 内置官方 2.11.0 网页及许可证。
+本项目不发布到 npm registry。[`v2.11.0-r2`][current-release] 内置官方 2.11.0 网页及许可证。
 连接同版本后端时无需另下载网页。其他版本仍使用与各自后端匹配的资源。
 请求指标按代码结构启用。已实测官方 2.11.0 的主聊和侧聊；[历史验证范围](../../UPSTREAM.md#request-metrics)另列。
 每次调用保留 TTFT、包含等待的平均 TPS、缓存命中和侧聊独立选模。
+本版修复氛围主题提问卡片泛白，以及官方 2.11 侧聊选模和兼容档位跟随；原始外观和主聊天配置不变。
 手机和电脑都可从设置重启受管服务。双端菜单、手机置顶、局域网 CA 和 App 安装入口保留。
 更新后请手动重启并刷新；不升级已有官方 Kimi、不改会话、模型配置或网络，也不强制开启实验功能。
 指标行不再显示悬停解释。已完成列表标题宽度修复和候选池扁平布局来自此前版本。
@@ -137,10 +138,10 @@ macOS／arm64、Windows 真注册表／新终端及实体手机未全面验收�
 ### 手动 npm 安装（已有 Node ≥ 22／npm）
 
 此路线只装 launcher，需自行准备可运行的官方 Kimi；官方 npm `2.8.0` 需 Node ≥ 22.19.0，Windows 仍需 Git Bash。
-不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.9.1-r4` 下载地址：
+不需要 Corepack／pnpm；首次安装且尚未接管时可用下方固定的 `2.11.0-r2` 下载地址：
 
 ```sh
-npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.9.1-r4/open-kimi-web-2.9.1-r4.tgz
+npm install -g https://github.com/WilliamLambertCN/open-kimi-web/releases/download/v2.11.0-r2/open-kimi-web-2.11.0-r2.tgz
 open-kimi-web integrate install
 ```
 
@@ -282,9 +283,10 @@ r4起不按版本号限制请求指标，完整核对实际入口代码后启用
 会按需从本机对应会话的记录中只读提取数值，限制每次读取量并缓存，不把整个日志传给手机，也不用开启官方 debug。
 外部 `serve --target` 没有可信本机数据目录时，缓存仍可显示，缺计时显示 `—`。详见 [兼容说明](../../UPSTREAM.md)。
 
-侧聊输入区可以搜索模型、按供应商筛选。能确认官方侧聊发送路径时，默认使用该会话所在设备的子代理模型；
-未单独设置时跟随主模型。“跟随主模型”或手动指定模型只影响当前侧聊，刷新后恢复默认，不改主聊天或全局配置。
-未匹配到发送结构时保留官方行为。
+侧聊输入区可以搜索模型、按供应商筛选。能确认官方发送路径时，读取该会话所在设备的子代理配置：
+只有一个固定候选时默认使用它；多个候选或动态池不擅自选择第一项，没有固定默认时使用主模型。
+手动选模只影响当前侧聊，刷新后恢复默认；“跟随子代理兼容档位”优先使用所选候选的档位，显式选档优先，
+不兼容时使用官方回退。不改主聊天或全局配置，未匹配到发送结构时保留官方行为。
 
 ## 从网页重启服务（2.6.1-r2）
 
@@ -666,7 +668,7 @@ MIT — 见包内 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。含 Moonshot AI 的 M
 
 [r10-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.1.1-r10
 [r2-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.3.1-r2
-[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.11.0-r1
+[current-release]: https://github.com/WilliamLambertCN/open-kimi-web/releases/tag/v2.11.0-r2
 [official-changelog]: https://www.kimi.com/code/docs/en/kimi-code-cli/release-notes/changelog.html
 [official-tower]: https://www.kimi.com/code/docs/en/kimi-code-cli/guides/tower.html
 [upstream-doc]: https://github.com/WilliamLambertCN/open-kimi-web/blob/main/UPSTREAM.md
