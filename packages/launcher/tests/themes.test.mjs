@@ -292,6 +292,34 @@ describe('atmospheric theme responsive controls', () => {
       expect(rule.style.getPropertyValue('--okw-bg')).toMatch(/^rgba\([\d, ]+, \.\d+\)$/);
     }
   });
+
+  it('backs question cards with raised surface in all atmospheric themes without media limits', () => {
+    const { view } = install();
+    const rules = [...view.document.querySelector('style').sheet.cssRules];
+    const nestedRules = rules.flatMap((rule) => (rule.cssRules ? [...rule.cssRules] : []));
+    const card = rules.find((rule) => rule.selectorText === 'html[data-okw-theme] .qcard');
+
+    expect(card).toBeDefined();
+    expect(card.style.length).toBe(1);
+    expect(card.style.getPropertyValue('background')).toBe('var(--color-surface-raised)');
+    expect(card.style.getPropertyPriority('background')).toBe('');
+    expect(rules.find((rule) => rule.selectorText === 'html[data-okw-theme]').style
+      .getPropertyValue('--color-surface-raised')).toBe('var(--okw-raised)');
+    expect([...rules, ...nestedRules].filter((rule) => rule.selectorText?.includes('.qcard')))
+      .toEqual([card]);
+
+    const html = view.document.documentElement;
+    const questionCard = view.document.createElement('div');
+    questionCard.className = 'qcard';
+    view.document.body.append(questionCard);
+    for (const theme of ['nocturne', 'aurora', 'twilight', 'ember', 'mineral']) {
+      html.dataset.okwTheme = theme;
+      expect(questionCard.matches(card.selectorText)).toBe(true);
+    }
+    html.removeAttribute('data-okw-theme');
+    expect(questionCard.matches(card.selectorText)).toBe(false);
+  });
+
   it('adds settings controls on a new panel and retains media-change behavior', async () => {
     const { media, observerState, view } = install({
       body: userMenuHtml,

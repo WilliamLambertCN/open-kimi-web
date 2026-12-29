@@ -198,6 +198,10 @@ html[data-okw-theme] :is(.pf, .pf-form) .ui-banner--danger {
   color: var(--color-text);
 }
 
+html[data-okw-theme] .qcard {
+  background: var(--color-surface-raised);
+}
+
 html[data-okw-theme] .okw-hex-mark {
   display: block;
   flex: none;
